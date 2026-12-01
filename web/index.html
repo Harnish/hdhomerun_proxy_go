@@ -116,7 +116,6 @@ td{padding:2px 6px;vertical-align:top;word-break:break-word}
   </div>
   <form id="cfg-form" onsubmit="saveConfig(); return false" novalidate>
     <h2 class="section-hdr">Network <span class="restart">all fields require restart</span></h2>
-    <div class="field-row"><label for="f-hdhomerun_port">hdhomerun_port</label><input type="number" id="f-hdhomerun_port" required min="1" max="65535"></div>
     <div class="field-row"><label for="f-tcp_port">tcp_port</label><input type="number" id="f-tcp_port" required min="1" max="65535"></div>
     <div class="field-row"><label for="f-udp_read_timeout_ms">udp_read_timeout_ms</label><input type="number" id="f-udp_read_timeout_ms" min="0"></div>
     <div class="field-row"><label for="f-udp_read_buffer_size">udp_read_buffer_size</label><input type="number" id="f-udp_read_buffer_size" min="0"></div>
@@ -355,7 +354,6 @@ function loadConfig() {
   }).then(function(data) {
     var c = data.config;
     document.getElementById('no-file-banner').style.display = data.has_file ? 'none' : '';
-    document.getElementById('f-hdhomerun_port').value = c.hdhomerun_port;
     document.getElementById('f-tcp_port').value = c.tcp_port;
     document.getElementById('f-udp_read_timeout_ms').value = c.udp_read_timeout_ms;
     document.getElementById('f-udp_read_buffer_size').value = c.udp_read_buffer_size;
@@ -406,7 +404,6 @@ function saveConfig() {
   function iv(id) { return document.getElementById(id).value; }
   function ic(id) { return document.getElementById(id).checked; }
   var cfg = {
-    hdhomerun_port: parseInt(iv('f-hdhomerun_port')) || 0,
     tcp_port: parseInt(iv('f-tcp_port')) || 0,
     udp_read_timeout_ms: parseInt(iv('f-udp_read_timeout_ms')) || 0,
     udp_read_buffer_size: parseInt(iv('f-udp_read_buffer_size')) || 0,

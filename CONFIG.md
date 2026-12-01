@@ -27,8 +27,7 @@ This creates `hdhomerun_proxy.json` with all available options.
 ### Global Settings
 ```json
 {
-  "hdhomerun_port": 65001,              // HDHomeRun discovery port
-  "tcp_port": 65001,                    // TCP port for tuner proxy
+  "tcp_port": 65001,                    // App Proxy <-> Tuner Proxy TCP link (same on both sides)
   "udp_read_timeout_ms": 500,           // UDP response timeout
   "udp_read_buffer_size": 4096,         // UDP buffer size (bytes)
   "reconnect_interval_seconds": 3,      // Reconnection delay

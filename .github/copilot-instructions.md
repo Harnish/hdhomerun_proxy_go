@@ -98,7 +98,7 @@ Example Tunarr config:
 - **Add Tunarr support**: Set `tunarr.enabled: true` in config with `host`/`port`
 - **Hybrid mode**: Leave `use_tunarr_only: false` to query both HDHR and Tunarr, prefer Tunarr
 - **Timeout tuning**: `UDPReadTimeout` for HDHR delays, `tunarr.http_timeout_seconds` for Tunarr
-- **Custom ports**: Set `hdhomerun_port`/`tcp_port` and `tunarr.port` in config
+- **Custom ports**: Set `tcp_port` (App Proxy <-> Tuner Proxy link) and `tunarr.port` in config; discovery is always UDP 65001
 - **Debug Tunarr**: Use `-debug` flag to see HTTP requests and discovery packet translation
 - **Health checks**: Tunarr backend automatically checks availability on startup and logs warnings if unreachable
 

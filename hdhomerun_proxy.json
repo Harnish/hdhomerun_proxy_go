@@ -1,5 +1,4 @@
 {
-  "hdhomerun_port": 65001,
   "tcp_port": 65001,
   "udp_read_timeout_ms": 500,
   "udp_read_buffer_size": 4096,

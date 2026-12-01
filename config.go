@@ -10,9 +10,9 @@ import (
 
 // Config holds the configuration for the proxy
 type Config struct {
-	// Network settings
-	HDHomeRunPort     int `json:"hdhomerun_port"`
-	TCPPort           int `json:"tcp_port"`
+	// Network settings. Discovery always uses UDP 65001 (HDHomeRunDiscoveryUDPPort):
+	// apps and tuners only broadcast there, so it isn't configurable.
+	TCPPort           int `json:"tcp_port"` // App Proxy <-> Tuner Proxy link; must match on both sides
 	UDPReadTimeout    int `json:"udp_read_timeout_ms"` // milliseconds
 	UDPReadBuffSize   int `json:"udp_read_buffer_size"`
 	ReconnectInterval int `json:"reconnect_interval_seconds"`
@@ -78,7 +78,6 @@ type Config struct {
 // DefaultConfig returns a config with default values
 func DefaultConfig() *Config {
 	return &Config{
-		HDHomeRunPort:                HDHomeRunDiscoveryUDPPort,
 		TCPPort:                      TCPPort,
 		UDPReadTimeout:               UDPReadTimeout,
 		UDPReadBuffSize:              UDPReadBufferSize,
@@ -118,7 +117,6 @@ func LoadConfig(filepath string) (*Config, error) {
 // SaveConfigTemplate saves a template config file for reference
 func SaveConfigTemplate(filepath string) error {
 	template := &Config{
-		HDHomeRunPort:                65001,
 		TCPPort:                      65001,
 		UDPReadTimeout:               500,
 		UDPReadBuffSize:              4096,
@@ -183,13 +181,6 @@ func (c *Config) GetReconnectInterval() int {
 		return c.ReconnectInterval
 	}
 	return ReconnectInterval
-}
-
-func (c *Config) GetHDHomeRunPort() int {
-	if c.HDHomeRunPort > 0 {
-		return c.HDHomeRunPort
-	}
-	return HDHomeRunDiscoveryUDPPort
 }
 
 func (c *Config) TunarrChannelsEndpoint() string {

@@ -259,15 +259,15 @@ func (br *backendRouter) forwardToDirectHDHR(queryData []byte, appAddr *net.UDPA
 		return
 	}
 
-	conn.SetReadDeadline(time.Now().Add(time.Duration(UDPReadTimeout) * time.Millisecond))
-	respBuf := make([]byte, UDPReadBufferSize)
+	conn.SetReadDeadline(time.Now().Add(time.Duration(br.store.Get().GetUDPReadTimeout()) * time.Millisecond))
+	respBuf := make([]byte, br.store.Get().GetUDPReadBuffSize())
 	n, err := conn.Read(respBuf)
 	if err != nil {
 		if netErr, ok := err.(net.Error); !ok || !netErr.Timeout() {
 			slog.Error("Error reading response from HDHomeRun", "err", err)
 			br.recordHDHR(err.Error())
 		} else {
-			br.recordHDHR(fmt.Sprintf("no reply within %dms", UDPReadTimeout))
+			br.recordHDHR(fmt.Sprintf("no reply within %dms", br.store.Get().GetUDPReadTimeout()))
 		}
 		return
 	}

@@ -162,7 +162,7 @@ func TestWebServerPostConfigPreservesUnsentFields(t *testing.T) {
 	cur := ws.store.Get()
 	cur.Device.DeviceID = "1072ABCD"
 	cur.Device.ModelType = "HDHR5-4K"
-	body := `{"hdhomerun_port":65001,"tcp_port":65001,"debug":true}`
+	body := `{"tcp_port":65001,"debug":true}`
 	req, _ := http.NewRequest("POST", srv.URL+"/api/config", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetBasicAuth("testuser", "testpass")
@@ -189,7 +189,7 @@ func TestWebServerPostConfigPreservesUnsentFields(t *testing.T) {
 // browser attaches cached Basic Auth. Such a request must not change config.
 func TestWebServerPostConfigRejectsNonJSON(t *testing.T) {
 	ws, srv := makeTestServer(t)
-	body := `{"hdhomerun_port":65001,"tcp_port":65001,"webui":{"user":"evil","pass":"evil"}}`
+	body := `{"tcp_port":65001,"webui":{"user":"evil","pass":"evil"}}`
 	for _, ct := range []string{"text/plain", "application/x-www-form-urlencoded", ""} {
 		req, _ := http.NewRequest("POST", srv.URL+"/api/config", strings.NewReader(body))
 		if ct != "" {
@@ -213,7 +213,7 @@ func TestWebServerPostConfigRejectsNonJSON(t *testing.T) {
 func TestWebServerPostConfigInvalid(t *testing.T) {
 	_, srv := makeTestServer(t)
 	// Posting a config with zero ports should be rejected
-	body := `{"hdhomerun_port": 0, "tcp_port": 0}`
+	body := `{"tcp_port": 0}`
 	req, _ := http.NewRequest("POST", srv.URL+"/api/config", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.SetBasicAuth("testuser", "testpass")

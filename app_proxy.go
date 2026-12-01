@@ -91,7 +91,7 @@ func (ap *AppProxy) runDirectMode(ctx context.Context, bindAddr string, cfg *Con
 
 	slog.Info("App proxy listening for UDP broadcasts", "addr", addr, "direct_hdhomerun_ip", ap.directHDHRIP)
 
-	buf := make([]byte, UDPReadBufferSize)
+	buf := make([]byte, ap.store.Get().GetUDPReadBuffSize())
 
 	for {
 		select {
@@ -131,7 +131,7 @@ func (ap *AppProxy) runTunerProxyMode(ctx context.Context, bindAddr string, cfg 
 		bindAddr = "0.0.0.0"
 	}
 
-	addr := fmt.Sprintf("%s:%d", bindAddr, TCPPort)
+	addr := net.JoinHostPort(bindAddr, fmt.Sprintf("%d", cfg.GetTCPPort()))
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
 		return err
@@ -183,7 +183,7 @@ func (ap *AppProxy) handleTunerProxyConnection(ctx context.Context, conn net.Con
 	ap.tcpMutex.Unlock()
 
 	codec := NewMessageCodec()
-	buf := make([]byte, UDPReadBufferSize)
+	buf := make([]byte, ap.store.Get().GetUDPReadBuffSize())
 
 	for {
 		select {
@@ -264,8 +264,8 @@ func (ap *AppProxy) queryTuner(queryData []byte, callback func([]byte)) {
 			return
 		}
 
-		conn.SetReadDeadline(time.Now().Add(time.Duration(UDPReadTimeout) * time.Millisecond))
-		buf := make([]byte, UDPReadBufferSize)
+		conn.SetReadDeadline(time.Now().Add(time.Duration(ap.store.Get().GetUDPReadTimeout()) * time.Millisecond))
+		buf := make([]byte, ap.store.Get().GetUDPReadBuffSize())
 		replied := false
 		for {
 			n, _, err := conn.ReadFromUDP(buf)
@@ -274,7 +274,7 @@ func (ap *AppProxy) queryTuner(queryData []byte, callback func([]byte)) {
 					slog.Error("Error reading UDP response", "err", err)
 					ap.recordHDHR(err.Error())
 				} else if !replied {
-					ap.recordHDHR(fmt.Sprintf("no HDHomeRun answered the broadcast within %dms", UDPReadTimeout))
+					ap.recordHDHR(fmt.Sprintf("no HDHomeRun answered the broadcast within %dms", ap.store.Get().GetUDPReadTimeout()))
 				}
 				return
 			}

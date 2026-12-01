@@ -8,11 +8,11 @@ import (
 
 func TestConfigStoreGet(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.HDHomeRunPort = 12345
+	cfg.TCPPort = 12345
 	store := newConfigStore(cfg, "")
 	got := store.Get()
-	if got.HDHomeRunPort != 12345 {
-		t.Errorf("Get() returned wrong port: %d", got.HDHomeRunPort)
+	if got.TCPPort != 12345 {
+		t.Errorf("Get() returned wrong port: %d", got.TCPPort)
 	}
 }
 

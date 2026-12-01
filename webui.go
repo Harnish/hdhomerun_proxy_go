@@ -135,9 +135,9 @@ func (ws *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()}) //nolint:errcheck
 			return
 		}
-		if newCfg.HDHomeRunPort == 0 || newCfg.TCPPort == 0 {
+		if newCfg.TCPPort < 1 || newCfg.TCPPort > 65535 {
 			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(map[string]string{"error": "invalid config: hdhomerun_port and tcp_port must be non-zero"}) //nolint:errcheck
+			json.NewEncoder(w).Encode(map[string]string{"error": "invalid config: tcp_port must be between 1 and 65535"}) //nolint:errcheck
 			return
 		}
 		// Preserve webui credentials if the POST body didn't include them,

@@ -101,7 +101,7 @@ func (tp *TunerProxy) runDirectMode(ctx context.Context, cfg *Config) error {
 
 	slog.Info("Tuner proxy listening for broadcasts (direct mode)", "bind_addr", bindAddr, "direct_hdhomerun_ip", tp.directHDHRIP)
 
-	buf := make([]byte, UDPReadBufferSize)
+	buf := make([]byte, tp.store.Get().GetUDPReadBuffSize())
 
 	for {
 		select {
@@ -167,7 +167,7 @@ func (tp *TunerProxy) runTunerProxyMode(ctx context.Context, appProxyHost string
 	// Start UDP listener goroutine
 	go tp.handleUDPBroadcasts(ctx)
 
-	tp.setLink(false, net.JoinHostPort(appProxyHost, fmt.Sprintf("%d", TCPPort)))
+	tp.setLink(false, net.JoinHostPort(appProxyHost, fmt.Sprintf("%d", tp.store.Get().GetTCPPort())))
 
 	// Keep trying to connect to app proxy
 	ticker := time.NewTicker(time.Duration(cfg.GetReconnectInterval()) * time.Second)
@@ -224,7 +224,7 @@ func (tp *TunerProxy) closeTCP() {
 
 // connectToAppProxy connects to the app proxy and handles the connection
 func (tp *TunerProxy) connectToAppProxy(ctx context.Context, appProxyHost string) error {
-	addr := net.JoinHostPort(appProxyHost, fmt.Sprintf("%d", TCPPort))
+	addr := net.JoinHostPort(appProxyHost, fmt.Sprintf("%d", tp.store.Get().GetTCPPort()))
 	conn, err := net.Dial("tcp", addr)
 	if err != nil {
 		return err
@@ -237,7 +237,7 @@ func (tp *TunerProxy) connectToAppProxy(ctx context.Context, appProxyHost string
 	// Handle the connection in a separate goroutine
 	go func() {
 		codec := NewMessageCodec()
-		buf := make([]byte, UDPReadBufferSize)
+		buf := make([]byte, tp.store.Get().GetUDPReadBuffSize())
 
 		for {
 			select {
@@ -266,7 +266,7 @@ func (tp *TunerProxy) connectToAppProxy(ctx context.Context, appProxyHost string
 
 // handleUDPBroadcasts handles incoming broadcast packets
 func (tp *TunerProxy) handleUDPBroadcasts(ctx context.Context) {
-	buf := make([]byte, UDPReadBufferSize)
+	buf := make([]byte, tp.store.Get().GetUDPReadBuffSize())
 	codec := NewMessageCodec()
 
 	for {
