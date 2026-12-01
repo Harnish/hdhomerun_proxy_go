@@ -1,0 +1,3 @@
+# Build output (go build / go build -o hdhomerun_proxy)
+/hdhomerun_proxy_go
+/hdhomerun_proxy
