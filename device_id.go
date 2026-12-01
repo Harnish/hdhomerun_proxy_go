@@ -16,12 +16,20 @@ type DeviceIDModel struct {
 	ManufacturerID byte // First byte of device ID
 }
 
+// defaultFirmwareVersion is reported when device.firmware_version is unset.
+// Apps compare it against SiliconDust's latest release and prompt for an
+// upgrade when it is older, so keep it at the current HDFX-4K release.
+// ponytail: hard-coded, bump on each firmware release; mirror the real
+// HDHomeRun's discover.json if the bumps get tedious.
+const defaultFirmwareVersion = "20261107"
+
 // Supported HDHomeRun models for emulation
 var SupportedModels = map[string]DeviceIDModel{
 	"HDFX-4K": {
-		ModelNumber:    "HDFX-4K",
-		FriendlyName:   "HDHomeRun FLEX 4K",
-		FirmwareName:   "hdhomerun4_atsc",
+		ModelNumber:  "HDFX-4K",
+		FriendlyName: "HDHomeRun FLEX 4K",
+		// Matches a real HDFX-4K's discover.json.
+		FirmwareName:   "hdhomerun_dvr_atsc3",
 		TunerCount:     4,
 		ManufacturerID: 0x10,
 	},

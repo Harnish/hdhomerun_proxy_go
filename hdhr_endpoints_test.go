@@ -64,6 +64,28 @@ func TestDiscoverJSONEndpoint(t *testing.T) {
 	}
 }
 
+// With no firmware configured, the emulated HDFX-4K must look like a current
+// real one, or apps report a firmware upgrade for it.
+func TestDiscoverJSONDefaultFirmware(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Device.ModelType = "HDFX-4K"
+	cfg.Device.FirmwareVersion = ""
+	server := NewHDHREndpointServer(newConfigStore(cfg, ""), &mockHDHRStatsProvider{}, nil)
+	w := httptest.NewRecorder()
+	server.Handler().ServeHTTP(w, httptest.NewRequest("GET", "/discover.json", nil))
+
+	var response DiscoverJSONResponse
+	if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
+		t.Fatal(err)
+	}
+	if response.FirmwareName != "hdhomerun_dvr_atsc3" {
+		t.Errorf("FirmwareName = %q, want hdhomerun_dvr_atsc3", response.FirmwareName)
+	}
+	if response.FirmwareVersion != defaultFirmwareVersion {
+		t.Errorf("FirmwareVersion = %q, want %q", response.FirmwareVersion, defaultFirmwareVersion)
+	}
+}
+
 func TestLineupStatusEndpoint(t *testing.T) {
 	cfg := DefaultConfig()
 	store := newConfigStore(cfg, "")

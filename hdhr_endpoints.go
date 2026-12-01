@@ -141,7 +141,7 @@ func (he *HDHREndpointServer) getDeviceConfig(r *http.Request) *DiscoverJSONResp
 		FriendlyName:    orDefault(cfg.Device.FriendlyName, modelInfo.FriendlyName),
 		ModelNumber:     modelInfo.ModelNumber,
 		FirmwareName:    modelInfo.FirmwareName,
-		FirmwareVersion: orDefault(cfg.Device.FirmwareVersion, "20250825"),
+		FirmwareVersion: orDefault(cfg.Device.FirmwareVersion, defaultFirmwareVersion),
 		DeviceID:        deviceID,
 		DeviceAuth:      deviceAuth,
 		BaseURL:         baseURL,

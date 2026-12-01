@@ -29,7 +29,7 @@ type Config struct {
 		DeviceID string `json:"device_id"`
 		// Friendly name (e.g., "HDHomeRun FLEX 4K"). Uses default if empty.
 		FriendlyName string `json:"friendly_name"`
-		// Firmware version (e.g., "20250825"). Uses realistic default if empty.
+		// Firmware version (e.g., "20261107"). Uses defaultFirmwareVersion if empty.
 		FirmwareVersion string `json:"firmware_version"`
 		// Device auth token (usually a hex string, can be empty for unauth)
 		DeviceAuth string `json:"device_auth"`
@@ -130,7 +130,7 @@ func SaveConfigTemplate(filepath string) error {
 	template.Device.ModelType = "HDFX-4K"
 	template.Device.DeviceID = "" // Will auto-generate if empty
 	template.Device.FriendlyName = "HDHomeRun FLEX 4K"
-	template.Device.FirmwareVersion = "20250825"
+	template.Device.FirmwareVersion = "" // Empty tracks defaultFirmwareVersion; a pinned value goes stale
 	template.Device.DeviceAuth = ""
 
 	template.App.BindAddress = "0.0.0.0"
