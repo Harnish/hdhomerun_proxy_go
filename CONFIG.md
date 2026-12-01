@@ -81,6 +81,8 @@ This creates `hdhomerun_proxy.json` with all available options.
 
 With Tunarr enabled, the proxy itself acts as an HDHomeRun tuner for Tunarr's channels. It uses the identity in the `device` section: model, `device_id`, friendly name and auth.
 
+If `device_id` is empty, the proxy generates a random one with a valid HDHomeRun checksum on first start, logs it, and saves it to the config file, so each install is a distinct tuner and keeps its ID across restarts. Don't copy a config between two proxies on the same network without clearing `device_id`. Changing it makes apps see a new tuner.
+
 - **Discovery:** apps get a standard binary discovery reply on UDP 65001. A real HDHomeRun is still queried too, unless `use_tunarr_only` is set, so apps see both devices.
 - **HTTP on port 5004:** `/discover.json`, `/lineup.json`, `/lineup.xml`, `/lineup_status.json`, `/device.xml`, `/epg.xml` (Tunarr's XMLTV guide), `/auto/v<channel>` (streams) and `/healthz`.
 - **Streams:** each stream takes one of the model's tuners. When all tuners are busy, a new stream gets `503`, as on a real device.

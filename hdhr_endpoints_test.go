@@ -283,7 +283,7 @@ func TestGetDeviceConfigAutoGeneration(t *testing.T) {
 		t.Errorf("Expected auto-generated DeviceID, got empty string")
 	}
 
-	if !IsValidDeviceIDFormat(deviceCfg.DeviceID) {
+	if !ValidateDeviceID(deviceCfg.DeviceID) {
 		t.Errorf("Generated DeviceID is not in valid format: %s", deviceCfg.DeviceID)
 	}
 

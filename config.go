@@ -25,7 +25,7 @@ type Config struct {
 	Device struct {
 		// Model type (e.g., "HDFX-4K", "HDHR3-US")
 		ModelType string `json:"model_type"`
-		// Device ID (8-hex string, e.g., "1072ABCD"). Auto-generated if empty.
+		// Device ID (8 hex digits with HDHomeRun checksum, e.g., "10AB2A5F"). Generated and saved on first start if empty.
 		DeviceID string `json:"device_id"`
 		// Friendly name (e.g., "HDHomeRun FLEX 4K"). Uses default if empty.
 		FriendlyName string `json:"friendly_name"`

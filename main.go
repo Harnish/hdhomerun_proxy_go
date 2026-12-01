@@ -65,7 +65,7 @@ func main() {
 
 	// Resolve webui settings: config takes priority unless -webui-reset or config has no webui.
 	// When CLI values are used, they are merged into cfg and persisted to the config file.
-	var webuiChanged bool
+	var cfgChanged bool
 	if cfg.WebUI.Addr != "" && !webuiReset {
 		if webuiAddr != "" {
 			slog.Warn("-webui flags ignored; webui settings loaded from config (use -webui-reset to override)")
@@ -78,7 +78,7 @@ func main() {
 		if webuiPass != "" {
 			cfg.WebUI.Pass = webuiPass
 		}
-		webuiChanged = true
+		cfgChanged = true
 	}
 
 	// Missing credentials are generated once and persisted, so nothing secret
@@ -90,7 +90,7 @@ func main() {
 		if cfg.WebUI.Pass == "" {
 			cfg.WebUI.Pass = rand.Text()
 		}
-		webuiChanged = true
+		cfgChanged = true
 		// Logged once, on the start that generates it, so the first login
 		// doesn't need shell access to the config file. Change it in the
 		// Config tab afterwards.
@@ -102,6 +102,18 @@ func main() {
 			"user", cfg.WebUI.User, "pass", cfg.WebUI.Pass, "config", saved)
 	}
 
+	// The emulated tuner needs a stable ID that's unique per install: apps
+	// key tuners by it. Generate one once and save it; never replace a set
+	// one, since that would make apps see a different tuner.
+	if cfg.Device.DeviceID == "" {
+		cfg.Device.DeviceID = NewDeviceID()
+		cfgChanged = true
+		slog.Info("Generated emulated tuner device ID", "device_id", cfg.Device.DeviceID)
+	} else if !ValidateDeviceID(cfg.Device.DeviceID) {
+		slog.Warn("device.device_id fails the HDHomeRun checksum; some apps will ignore the emulated tuner. Clear it to generate a valid one",
+			"device_id", cfg.Device.DeviceID)
+	}
+
 	store := newConfigStore(cfg, configFile)
 
 	// If webui is active without TUI, install tuiHandler{nil} so log entries
@@ -110,10 +122,10 @@ func main() {
 		slog.SetDefault(slog.New(newTuiHandler(nil, level)))
 	}
 
-	// Persist webui CLI values to the config file so they survive restarts.
-	if webuiChanged && configFile != "" {
+	// Persist webui CLI values and generated values so they survive restarts.
+	if cfgChanged && configFile != "" {
 		if err := store.Set(cfg); err != nil {
-			slog.Warn("Could not persist webui settings to config", "err", err)
+			slog.Warn("Could not persist generated settings to config", "err", err)
 		}
 	}
 

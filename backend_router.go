@@ -162,12 +162,12 @@ func deviceIdentity(cfg *Config) (model DeviceIDModel, deviceID, deviceAuth stri
 	if err != nil {
 		model, _ = GetModelInfo("HDFX-4K")
 	}
-	deviceID = cfg.Device.DeviceID
-	if deviceID == "" {
-		deviceID = GenerateRealisticDeviceID(modelType)
-	}
-	return model, deviceID, orDefault(cfg.Device.DeviceAuth, "00000000")
+	return model, orDefault(cfg.Device.DeviceID, fallbackDeviceID()), orDefault(cfg.Device.DeviceAuth, "00000000")
 }
+
+// fallbackDeviceID covers a config with no device_id. main() normally fills
+// and saves one at startup; this keeps the ID stable for the process if not.
+var fallbackDeviceID = sync.OnceValue(NewDeviceID)
 
 // tunarrDiscoverReply returns the binary discovery reply advertising the
 // emulated Tunarr tuner, or nil when query isn't a discover request for it.
