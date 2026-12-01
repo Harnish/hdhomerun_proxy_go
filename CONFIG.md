@@ -100,7 +100,7 @@ With Tunarr enabled, the proxy itself acts as an HDHomeRun tuner for Tunarr's ch
 }
 ```
 
-When the config file contains `webui` settings, the proxy starts the web UI automatically without any `-webui` flags. If `user` or `pass` is empty, the proxy fills it in at startup and saves it to the config file (the password is not logged). Credentials are read on each request, so changing them via the Config tab takes effect immediately without a restart.
+When the config file contains `webui` settings, the proxy starts the web UI automatically without any `-webui` flags. If `user` or `pass` is empty, the proxy fills it in at startup and saves it to the config file, logging the generated password once so you can sign in. Credentials are read on each request, so changing them via the Config tab takes effect immediately without a restart.
 
 ## Priority Order
 

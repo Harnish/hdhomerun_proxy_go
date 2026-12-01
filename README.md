@@ -125,7 +125,7 @@ Start the embedded web interface alongside the proxy:
 ./hdhomerun_proxy -config hdhomerun_proxy.json -webui :8080 app
 ```
 
-If the config has no web UI user or password, the proxy generates them at startup (user `admin`, random password), and saves them to the config file. The password is not logged; read it from the config with `jq -r .webui.pass hdhomerun_proxy.json`. Without `-config` there is nowhere to save it, so it is logged instead and changes on every start. On later runs, `-config` alone is enough.
+If the config has no web UI user or password, the proxy generates them at startup (user `admin`, random password), saves them to the config file, and logs the password once as a temporary password (change it in the Config tab). You can also read it later with `jq -r .webui.pass hdhomerun_proxy.json`. Without `-config` there is nowhere to save it, so it changes on every start. On later runs, `-config` alone is enough.
 
 To pick your own credentials, set them in the Config tab, pass `-webui-user`/`-webui-pass` on first run, or use `-webui-reset` to override the saved ones:
 
@@ -232,7 +232,7 @@ ExecStart=/opt/hdhomerun-proxy/hdhomerun_proxy \
   app
 ```
 
-Then `sudo systemctl restart hdhomerun-proxy`, get the generated password with `sudo jq -r .webui.pass /opt/hdhomerun-proxy/hdhomerun_proxy.json`, and open `http://<pi-ip>:8080`.
+Then `sudo systemctl restart hdhomerun-proxy`, get the generated password from `journalctl -u hdhomerun-proxy | grep 'temporary web UI password'` (or `sudo jq -r .webui.pass /opt/hdhomerun-proxy/hdhomerun_proxy.json`), and open `http://<pi-ip>:8080`.
 
 ---
 

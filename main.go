@@ -91,14 +91,15 @@ func main() {
 			cfg.WebUI.Pass = rand.Text()
 		}
 		webuiChanged = true
-		if configFile != "" {
-			slog.Warn("Generated web UI credentials; password saved to config file",
-				"user", cfg.WebUI.User, "config", configFile)
-		} else {
-			// Not persisted anywhere, so logging is the only way to recover it.
-			slog.Warn("Generated web UI credentials; not saved (no -config), regenerated each start",
-				"user", cfg.WebUI.User, "pass", cfg.WebUI.Pass)
+		// Logged once, on the start that generates it, so the first login
+		// doesn't need shell access to the config file. Change it in the
+		// Config tab afterwards.
+		saved := "saved to " + configFile
+		if configFile == "" {
+			saved = "not saved (no -config), regenerated each start"
 		}
+		slog.Warn("Generated temporary web UI password; change it in the Config tab",
+			"user", cfg.WebUI.User, "pass", cfg.WebUI.Pass, "config", saved)
 	}
 
 	store := newConfigStore(cfg, configFile)
