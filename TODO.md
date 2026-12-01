@@ -2,7 +2,7 @@
 
 ## Code Structure
 - [x] Eliminate duplication between `AppProxy` and `TunerProxy` — extracted into `backendRouter` embedded struct
-- [ ] `AppProxy` stores only a single `tcpTransport` — a second `TunerProxy` connecting overwrites the first; support multiple simultaneous TunerProxy connections
+- [x] `AppProxy` supports multiple simultaneous TunerProxy connections; replies go back over the connection the query came in on
 
 ## Gaps
 - [ ] Add tests

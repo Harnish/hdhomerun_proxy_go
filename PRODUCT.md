@@ -36,7 +36,7 @@ A single static Go binary (Pi-friendly; shipped as release binaries, deb/rpm, an
 - The emulated Tunarr tuner uses the identity in the `device` config section. Changing `device_id` changes the tuner that media apps see, so saves must never wipe it.
 - Tunarr streams pass Tunarr's MPEG-TS through by default, with no extra dependency. ffmpeg is optional (`stream_mode: "mpegts"`, a `-c copy` remux of HLS) and is not bundled in the Docker image.
 - Each stream takes one of the emulated model's tuners. When all are busy, a new stream gets 503, as on a real device.
-- Known gap (TODO.md): AppProxy supports only one TunerProxy connection at a time.
+- One AppProxy serves several TunerProxies at once (e.g. one per client VLAN); each gets replies to its own queries.
 
 ## Brand Commitments
 

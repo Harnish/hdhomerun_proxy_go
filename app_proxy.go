@@ -6,16 +6,26 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"sort"
+	"strings"
 	"sync"
 	"time"
 )
 
 // AppProxy acts like an HDHomeRun app
 type AppProxy struct {
-	codec        *MessageCodec
-	tcpTransport net.Conn
-	tcpMutex     sync.Mutex
+	codec    *MessageCodec // Encode is stateless, so one is shared by all peers
+	tcpMutex sync.Mutex    // guards peers
+	peers    map[*tunerPeer]struct{}
 	backendRouter
+}
+
+// tunerPeer is one connected TunerProxy. Replies go back over the connection
+// the query came in on, so several TunerProxies (one per client VLAN) can
+// share an AppProxy.
+type tunerPeer struct {
+	conn    net.Conn
+	writeMu sync.Mutex // tunarr and HDHR replies are written from different goroutines
 }
 
 // NewAppProxy creates a new AppProxy
@@ -175,12 +185,10 @@ func (ap *AppProxy) handleTunerProxyConnection(ctx context.Context, conn net.Con
 	defer conn.Close()
 
 	peername := conn.RemoteAddr()
+	peer := &tunerPeer{conn: conn}
+	ap.addPeer(peer)
+	defer ap.removePeer(peer)
 	slog.Info("Tuner proxy connected", "addr", peername)
-	ap.setLink(true, peername.String())
-
-	ap.tcpMutex.Lock()
-	ap.tcpTransport = conn
-	ap.tcpMutex.Unlock()
 
 	codec := NewMessageCodec()
 	buf := make([]byte, ap.store.Get().GetUDPReadBuffSize())
@@ -195,22 +203,48 @@ func (ap *AppProxy) handleTunerProxyConnection(ctx context.Context, conn net.Con
 		n, err := conn.Read(buf)
 		if err != nil {
 			slog.Info("Tuner proxy disconnected", "addr", peername)
-			ap.setLink(false, "")
-			ap.tcpMutex.Lock()
-			ap.tcpTransport = nil
-			ap.tcpMutex.Unlock()
 			return
 		}
 
 		if n > 0 {
-			slog.Debug("Request received from tuner proxy", "bytes", n)
-			codec.Decode(buf[:n], ap.onReceivedMessage)
+			slog.Debug("Request received from tuner proxy", "bytes", n, "addr", peername)
+			codec.Decode(buf[:n], func(msg []byte) { ap.onReceivedMessage(peer, msg) })
 		}
 	}
 }
 
+func (ap *AppProxy) addPeer(p *tunerPeer) {
+	ap.tcpMutex.Lock()
+	if ap.peers == nil {
+		ap.peers = map[*tunerPeer]struct{}{}
+	}
+	ap.peers[p] = struct{}{}
+	ap.tcpMutex.Unlock()
+	ap.updateLink()
+}
+
+func (ap *AppProxy) removePeer(p *tunerPeer) {
+	ap.tcpMutex.Lock()
+	delete(ap.peers, p)
+	ap.tcpMutex.Unlock()
+	ap.updateLink()
+}
+
+// updateLink reports the link as up while any TunerProxy is connected, with
+// every connected peer listed.
+func (ap *AppProxy) updateLink() {
+	ap.tcpMutex.Lock()
+	addrs := make([]string, 0, len(ap.peers))
+	for p := range ap.peers {
+		addrs = append(addrs, p.conn.RemoteAddr().String())
+	}
+	ap.tcpMutex.Unlock()
+	sort.Strings(addrs)
+	ap.setLink(len(addrs) > 0, strings.Join(addrs, ", "))
+}
+
 // onReceivedMessage handles a message from the tuner proxy
-func (ap *AppProxy) onReceivedMessage(msg []byte) {
+func (ap *AppProxy) onReceivedMessage(peer *tunerPeer, msg []byte) {
 	if len(msg) < 6 {
 		slog.Warn("Invalid message: too short", "len", len(msg))
 		return
@@ -223,7 +257,7 @@ func (ap *AppProxy) onReceivedMessage(msg []byte) {
 
 	if ap.tunarr != nil {
 		if reply := ap.tunarrDiscoverReply(queryData, net.IP(sourceAddr)); reply != nil {
-			ap.reply(sourceAddr, sourcePort, reply)
+			ap.reply(peer, sourceAddr, sourcePort, reply)
 		}
 		if ap.useTunarrOnly {
 			return
@@ -232,7 +266,7 @@ func (ap *AppProxy) onReceivedMessage(msg []byte) {
 
 	// Perform the query
 	ap.queryTuner(queryData, func(replyData []byte) {
-		ap.reply(sourceAddr, sourcePort, replyData)
+		ap.reply(peer, sourceAddr, sourcePort, replyData)
 	})
 }
 
@@ -288,15 +322,8 @@ func (ap *AppProxy) queryTuner(queryData []byte, callback func([]byte)) {
 	}()
 }
 
-// reply sends a reply message back to the tuner proxy
-func (ap *AppProxy) reply(sourceAddr []byte, sourcePort uint16, replyData []byte) {
-	ap.tcpMutex.Lock()
-	defer ap.tcpMutex.Unlock()
-
-	if ap.tcpTransport == nil {
-		return
-	}
-
+// reply sends a reply message back to the tuner proxy that asked
+func (ap *AppProxy) reply(peer *tunerPeer, sourceAddr []byte, sourcePort uint16, replyData []byte) {
 	// Pack up the reply
 	replyMsg := make([]byte, 6+len(replyData))
 	copy(replyMsg[0:4], sourceAddr)
@@ -305,9 +332,12 @@ func (ap *AppProxy) reply(sourceAddr []byte, sourcePort uint16, replyData []byte
 
 	// Encode and send
 	encoded := ap.codec.Encode(replyMsg)
-	_, err := ap.tcpTransport.Write(encoded)
+	peer.writeMu.Lock()
+	_, err := peer.conn.Write(encoded)
+	peer.writeMu.Unlock()
 	if err != nil {
-		slog.Error("Error sending reply", "err", err)
-		ap.tcpTransport = nil
+		// Closing ends the peer's read loop, which removes it.
+		slog.Error("Error sending reply", "addr", peer.conn.RemoteAddr(), "err", err)
+		peer.conn.Close()
 	}
 }
