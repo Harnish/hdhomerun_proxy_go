@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"mime"
 	"net/http"
 	"time"
 )
@@ -117,6 +118,14 @@ func (ws *webServer) handleConfig(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	switch r.Method {
 	case http.MethodPost:
+		// Browsers resend cached Basic Auth credentials on cross-site requests.
+		// A cross-site form or no-cors fetch can only send simple content types,
+		// so requiring application/json forces a CORS preflight, which fails.
+		if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
+			w.WriteHeader(http.StatusUnsupportedMediaType)
+			json.NewEncoder(w).Encode(map[string]string{"error": "Content-Type must be application/json"}) //nolint:errcheck
+			return
+		}
 		// Decode over a copy of the current config so fields the client didn't
 		// send (e.g. the device section, which the form doesn't edit) are kept.
 		// Wiping device.device_id would change the tuner identity apps see.

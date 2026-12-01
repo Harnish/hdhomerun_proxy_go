@@ -164,6 +164,7 @@ func TestWebServerPostConfigPreservesUnsentFields(t *testing.T) {
 	cur.Device.ModelType = "HDHR5-4K"
 	body := `{"hdhomerun_port":65001,"tcp_port":65001,"debug":true}`
 	req, _ := http.NewRequest("POST", srv.URL+"/api/config", strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
 	req.SetBasicAuth("testuser", "testpass")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -181,6 +182,31 @@ func TestWebServerPostConfigPreservesUnsentFields(t *testing.T) {
 	}
 	if got.WebUI.User != "testuser" {
 		t.Errorf("webui credentials not preserved, user=%q", got.WebUI.User)
+	}
+}
+
+// A cross-site page can POST text/plain without a CORS preflight, and the
+// browser attaches cached Basic Auth. Such a request must not change config.
+func TestWebServerPostConfigRejectsNonJSON(t *testing.T) {
+	ws, srv := makeTestServer(t)
+	body := `{"hdhomerun_port":65001,"tcp_port":65001,"webui":{"user":"evil","pass":"evil"}}`
+	for _, ct := range []string{"text/plain", "application/x-www-form-urlencoded", ""} {
+		req, _ := http.NewRequest("POST", srv.URL+"/api/config", strings.NewReader(body))
+		if ct != "" {
+			req.Header.Set("Content-Type", ct)
+		}
+		req.SetBasicAuth("testuser", "testpass")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusUnsupportedMediaType {
+			t.Errorf("Content-Type %q: expected 415, got %d", ct, resp.StatusCode)
+		}
+	}
+	if got := ws.store.Get().WebUI.User; got != "testuser" {
+		t.Errorf("config changed by non-JSON POST, user=%q", got)
 	}
 }
 
