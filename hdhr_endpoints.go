@@ -451,6 +451,10 @@ func (he *HDHREndpointServer) handleTunerStreamInfo(w http.ResponseWriter, r *ht
 func serveHDHREndpoints(ctx context.Context, bindAddr string, he *HDHREndpointServer) {
 	addr := net.JoinHostPort(bindAddr, "5004")
 	srv := &http.Server{Addr: addr, Handler: he.Handler()}
+	// Real HDHomeRuns send "Connection: close" and close after every response.
+	// The HDHomeRun iOS app reads discover.json until the server closes, so
+	// with keep-alive it times out and reports a communication error.
+	srv.SetKeepAlivesEnabled(false)
 	go func() {
 		<-ctx.Done()
 		shutCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
