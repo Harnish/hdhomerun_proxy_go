@@ -109,7 +109,7 @@ func TestTunarrLineupAndStream(t *testing.T) {
 	resp, _ = http.Get(proxy.URL + "/lineup.xml")
 	b, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
-	if !strings.Contains(string(b), "<Lineup><Program><GuideNumber>100</GuideNumber><GuideName>One</GuideName><HD>1</HD>") {
+	if !strings.Contains(string(b), "<Lineup><Program><GuideNumber>100</GuideNumber><GuideName>One</GuideName><VideoCodec>H264</VideoCodec><HD>1</HD>") {
 		t.Errorf("lineup.xml = %s", b)
 	}
 

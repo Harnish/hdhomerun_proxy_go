@@ -164,6 +164,13 @@ func (tb *TunarrBackend) stream(ctx context.Context, w http.ResponseWriter, cfg 
 	return src, proxyStream(ctx, w, src)
 }
 
+func (tb *TunarrBackend) audioCodec(cfg *Config) string {
+	if cfg.Tunarr.StreamMode == "ac3" {
+		return "AC3"
+	}
+	return ""
+}
+
 func (tb *TunarrBackend) guide(ctx context.Context, w http.ResponseWriter, cfg *Config) error {
 	return tb.proxyXMLTV(ctx, w, cfg.TunarrXMLTVEndpoint())
 }

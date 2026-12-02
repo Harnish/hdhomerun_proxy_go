@@ -32,6 +32,9 @@ type lineupSource interface {
 	// stream copies channel ch to w and returns the upstream URL it used.
 	stream(ctx context.Context, w http.ResponseWriter, cfg *Config, ch tunarrChannel) (string, error)
 	guide(ctx context.Context, w http.ResponseWriter, cfg *Config) error
+	// audioCodec is the lineup's AudioCodec ("AC3" when streams are
+	// re-encoded to it), or "" when unknown, as a real tuner leaves it.
+	audioCodec(cfg *Config) string
 }
 
 // errNoGuide means the source has no XMLTV guide; /epg.xml answers 404.
@@ -84,6 +87,8 @@ type LineupItemJSON struct {
 	XMLName     xml.Name `json:"-" xml:"Program"`
 	GuideNumber string   `json:"GuideNumber"`
 	GuideName   string   `json:"GuideName"`
+	VideoCodec  string   `json:"VideoCodec,omitempty" xml:"VideoCodec,omitempty"`
+	AudioCodec  string   `json:"AudioCodec,omitempty" xml:"AudioCodec,omitempty"`
 	HD          int      `json:"HD,omitempty" xml:"HD,omitempty"`
 	URL         string   `json:"URL"`
 }
@@ -177,7 +182,11 @@ func (he *HDHREndpointServer) Handler() http.Handler {
 			he.handleTunerStreamInfo(w, r, tunerNum)
 		})
 	}
-	return mux
+	// Real tuners name themselves in every response.
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Server", "HDHomeRun/1.0")
+		mux.ServeHTTP(w, r)
+	})
 }
 
 // getDeviceConfig gets the current device configuration, auto-generating DeviceID if needed
@@ -218,12 +227,19 @@ func (he *HDHREndpointServer) lineup(r *http.Request) []LineupItemJSON {
 		return items
 	}
 	base := he.baseURL(r)
+	audio := he.source.audioCodec(he.store.Get())
 	for _, e := range he.source.channels().Entries() {
 		items = append(items, LineupItemJSON{
 			GuideNumber: e.GuideNumber,
 			GuideName:   e.GuideName,
-			HD:          1,
-			URL:         base + "/auto/v" + e.GuideNumber,
+			// A real tuner lists each channel's codecs, and the HDHomeRun app
+			// picks its decoder from them. Without them it assumes MPEG-2.
+			// ponytail: H.264 assumed (Tunarr and nearly all IPTV); probe
+			// sources if HEVC playlists turn up.
+			VideoCodec: "H264",
+			AudioCodec: audio,
+			HD:         1,
+			URL:        base + "/auto/v" + e.GuideNumber,
 		})
 	}
 	return items

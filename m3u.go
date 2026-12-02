@@ -164,6 +164,13 @@ func (m *M3UBackend) stream(ctx context.Context, w http.ResponseWriter, cfg *Con
 	return redactURL(src), remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src, true)
 }
 
+func (m *M3UBackend) audioCodec(*Config) string {
+	if m.cfg.StreamMode == "proxy" || m.cfg.StreamMode == "mpegts" {
+		return ""
+	}
+	return "AC3"
+}
+
 // guide passes the XMLTV guide (xmltv_url, else the playlist's url-tvg) through.
 func (m *M3UBackend) guide(ctx context.Context, w http.ResponseWriter, _ *Config) error {
 	m.mu.Lock()

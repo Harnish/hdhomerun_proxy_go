@@ -128,6 +128,9 @@ func TestM3UDevices(t *testing.T) {
 	for deadline := time.Now().Add(3 * time.Second); len(lineup) < 2 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		getJSON(base(1)+"/lineup.json", &lineup)
 	}
+	if len(lineup) == 2 && (lineup[0].VideoCodec != "H264" || lineup[0].AudioCodec != "AC3") {
+		t.Errorf("lineup codecs = %q/%q, want H264/AC3 (the HDHomeRun app picks its decoder from them)", lineup[0].VideoCodec, lineup[0].AudioCodec)
+	}
 	if len(lineup) != 2 || lineup[0].GuideNumber != "2001" || lineup[1].GuideNumber != "2002" || lineup[1].GuideName != "Sports" {
 		t.Errorf("lineup two = %+v", lineup)
 	}
