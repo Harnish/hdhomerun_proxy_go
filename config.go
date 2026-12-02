@@ -63,8 +63,8 @@ type Config struct {
 		ChannelStart     int    `json:"channel_start,omitempty"`      // first guide number when numbering ourselves, default 100
 		UseTunarrNumbers bool   `json:"use_tunarr_numbers,omitempty"` // use Tunarr's channel numbers instead of channel_start
 		BaseURL          string `json:"base_url,omitempty"`           // URL clients use to reach this proxy's :5004; default derived per request
-		StreamMode       string `json:"stream_mode,omitempty"`        // "proxy" (default): pass Tunarr's MPEG-TS through; "mpegts": ffmpeg -c copy from HLS
-		FFmpegPath       string `json:"ffmpeg_path,omitempty"`        // default "ffmpeg"; only used with stream_mode "mpegts"
+		StreamMode       string `json:"stream_mode,omitempty"`        // "proxy" (default): pass Tunarr's MPEG-TS through; "mpegts": ffmpeg -c copy from HLS; "ac3": ffmpeg, video copied, audio to AC-3 (HDHomeRun app)
+		FFmpegPath       string `json:"ffmpeg_path,omitempty"`        // default "ffmpeg"; used by stream_mode "mpegts"/"ac3" and M3U playlists
 	} `json:"tunarr"`
 
 	// M3U playlists, each advertised as its own emulated HDHomeRun.
@@ -89,7 +89,7 @@ type M3UConfig struct {
 	ChannelStart   int    `json:"channel_start,omitempty"`   // first number for channels without tvg-chno; default 1001, 2001, ... by list position
 	RefreshSeconds int    `json:"refresh_seconds,omitempty"` // playlist reload interval; default 600
 	XMLTVURL       string `json:"xmltv_url,omitempty"`       // guide for /epg.xml; default the playlist's url-tvg header
-	StreamMode     string `json:"stream_mode,omitempty"`     // "" auto (ffmpeg remux for .m3u8 streams), "proxy", or "mpegts"
+	StreamMode     string `json:"stream_mode,omitempty"`     // "" or "ac3" (default): ffmpeg, video copied, audio to AC-3; "mpegts": copy all; "proxy": pass through
 	BaseURL        string `json:"base_url,omitempty"`        // URL clients use to reach this device; default derived per request
 }
 

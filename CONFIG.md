@@ -72,8 +72,8 @@ This creates `hdhomerun_proxy.json` with all available options.
     "channel_start": 100,                 // First guide number when numbering channels ourselves
     "use_tunarr_numbers": false,          // Use Tunarr's channel numbers instead of channel_start
     "base_url": "",                       // URL apps use to reach this proxy's :5004; empty = derived automatically
-    "stream_mode": "proxy",               // "proxy": pass Tunarr's MPEG-TS through; "mpegts": ffmpeg remux from HLS
-    "ffmpeg_path": "ffmpeg"               // Only used with stream_mode "mpegts"
+    "stream_mode": "proxy",               // "proxy": pass Tunarr's MPEG-TS through; "mpegts": ffmpeg remux from HLS; "ac3": audio to AC-3
+    "ffmpeg_path": "ffmpeg"               // Used by stream_mode "mpegts"/"ac3" and by M3U playlists
   }
 }
 ```
@@ -89,6 +89,7 @@ If `device_id` is empty, the proxy generates a random one with a valid HDHomeRun
 - **`stream_mode`:**
   - `"proxy"` (the default) needs nothing extra. It streams from Tunarr's `/stream/channels/<id>.ts`, the same MPEG-TS route Tunarr's own HDHR lineup uses.
   - `"mpegts"` runs one `ffmpeg -c copy` per stream to remux Tunarr's HLS output. Nothing is re-encoded. Use it only for Tunarr builds that serve HLS alone. It needs `ffmpeg` on the host, and the Docker image doesn't include it.
+  - `"ac3"` runs `ffmpeg` on Tunarr's MPEG-TS, copying the video and re-encoding the audio to AC-3 (384 kbit/s). The HDHomeRun app won't play AAC audio, which Tunarr sends by default: it reads the stream's track list and hangs up, showing "Unable to play this channel". Plex and Channels play AAC, so they don't need it. Setting Tunarr's own audio encoder to AC-3 works too.
 
 ### M3U Playlists
 ```json
@@ -103,7 +104,7 @@ If `device_id` is empty, the proxy generates a random one with a valid HDHomeRun
       "channel_start": 1001,                    // first number for channels without tvg-chno; default 1001, 2001, ... by position
       "refresh_seconds": 600,                   // playlist reload interval
       "xmltv_url": "",                          // guide for /epg.xml; default the playlist's url-tvg header
-      "stream_mode": "",                        // "" auto, "proxy", or "mpegts"
+      "stream_mode": "",                        // "" or "ac3" (default), "mpegts", or "proxy"
       "base_url": ""                            // like tunarr.base_url, for NAT/load balancers
     }
   ]
@@ -115,11 +116,11 @@ Each playlist is advertised as its own HDHomeRun, with its own device ID and its
 - **Limit:** libhdhomerun-based clients keep at most 64 devices from one discovery. The proxy serves up to 63 playlists, leaving a slot for the Tunarr tuner, and logs a warning about any beyond that.
 - **Channels:** `#EXTINF` entries become channels. A numeric, unique `tvg-chno` (or `channel-number`) is kept. Other channels are numbered from `channel_start`, skipping numbers already taken. Apps such as the HDHomeRun app merge all tuners into one lineup and show only one channel per number, so each playlist defaults to its own range: the first starts at 1001, the second at 2001, and so on. Keep ranges apart if you set `channel_start` or the playlist has `tvg-chno`. The name is the text after the comma, or `tvg-name`. Relative URLs resolve against the playlist URL. A `url` that is itself an HLS stream (it has `#EXT-X-` tags) becomes one channel named `name`.
 - **`stream_mode`:**
-  - `""` (auto) remuxes `.m3u8` streams with `ffmpeg -c copy` and passes everything else through.
-  - `"proxy"` always passes the stream through.
-  - `"mpegts"` always remuxes.
+  - `""` or `"ac3"` (the default) remuxes every stream to MPEG-TS with `ffmpeg`. Video is copied, and audio is re-encoded to AC-3, because the HDHomeRun app won't play the AAC audio most IPTV streams carry.
+  - `"mpegts"` remuxes without re-encoding anything. Use it when only Plex, Channels or other AAC-capable clients watch.
+  - `"proxy"` passes the source through untouched, so it suits MPEG-TS sources only. Clients can't play HLS this way.
 
-  HDHomeRun clients expect MPEG-TS, so HLS sources need `ffmpeg` on the host (`tunarr.ffmpeg_path`).
+  Every mode except `"proxy"` needs `ffmpeg` on the host (`tunarr.ffmpeg_path`), and the Docker image doesn't include it.
 - **Logs:** URLs are logged without credentials or query strings, since IPTV URLs often carry tokens there.
 
 ### Web UI Settings

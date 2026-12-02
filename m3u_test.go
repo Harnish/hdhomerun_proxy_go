@@ -7,7 +7,11 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -81,7 +85,7 @@ func TestM3UDevices(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Device.DeviceID = "10AB2A5F"
 	cfg.M3U = []M3UConfig{
-		{Name: "One", URL: upstream.URL + "/one.m3u", DeviceID: NewDeviceID(), Port: ports[0]},
+		{Name: "One", URL: upstream.URL + "/one.m3u", DeviceID: NewDeviceID(), Port: ports[0], StreamMode: "proxy"},
 		{Name: "Two", URL: upstream.URL + "/two.m3u8", DeviceID: NewDeviceID(), Port: ports[1], TunerCount: 2},
 	}
 	br := &backendRouter{store: newConfigStore(cfg, "")}
@@ -154,6 +158,37 @@ func TestM3UDevices(t *testing.T) {
 	resp.Body.Close()
 	if resp.StatusCode != http.StatusNotFound {
 		t.Errorf("epg.xml without guide = %d, want 404", resp.StatusCode)
+	}
+}
+
+// The default M3U stream mode re-encodes audio to AC-3, which the HDHomeRun
+// app needs; video is copied.
+func TestRemuxToMPEGTSAC3(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not installed")
+	}
+	src := filepath.Join(t.TempDir(), "in.ts")
+	gen := exec.Command("ffmpeg", "-hide_banner", "-loglevel", "error",
+		"-f", "lavfi", "-i", "testsrc=size=320x240:rate=25", "-f", "lavfi", "-i", "sine",
+		"-t", "2", "-c:v", "libx264", "-c:a", "aac", "-f", "mpegts", src)
+	if out, err := gen.CombinedOutput(); err != nil {
+		t.Skipf("ffmpeg can't make a test stream: %v %s", err, out)
+	}
+	rec := httptest.NewRecorder()
+	if err := remuxToMPEGTS(context.Background(), rec, "ffmpeg", src, true); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "out.ts")
+	if err := os.WriteFile(out, rec.Body.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	probe, err := exec.Command("ffprobe", "-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", out).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// ffprobe lists each stream under its program too, so compare the first pair.
+	if got := strings.Fields(string(probe)); len(got) < 2 || got[0] != "h264" || got[1] != "ac3" {
+		t.Errorf("remuxed codecs = %v, want [h264 ac3]", got)
 	}
 }
 

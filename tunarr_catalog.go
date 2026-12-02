@@ -155,8 +155,11 @@ func (tb *TunarrBackend) channels() *tunarrCatalog { return &tb.catalog }
 
 func (tb *TunarrBackend) stream(ctx context.Context, w http.ResponseWriter, cfg *Config, ch tunarrChannel) (string, error) {
 	src := tb.streamURL(ch, cfg.Tunarr.StreamMode)
-	if cfg.Tunarr.StreamMode == "mpegts" {
-		return src, remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src)
+	switch cfg.Tunarr.StreamMode {
+	case "mpegts":
+		return src, remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src, false)
+	case "ac3":
+		return src, remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src, true)
 	}
 	return src, proxyStream(ctx, w, src)
 }
@@ -201,17 +204,21 @@ func (f flushWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// remuxToMPEGTS runs ffmpeg to copy (not transcode) an HLS stream into an
-// MPEG-TS container written to w.
-func remuxToMPEGTS(ctx context.Context, w http.ResponseWriter, ffmpegPath, inputURL string) error {
-	cmd := exec.CommandContext(ctx, ffmpegPath,
-		"-hide_banner", "-nostdin", "-loglevel", "warning",
-		"-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5",
-		"-i", inputURL,
-		"-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy",
-		"-muxdelay", "0", "-muxpreload", "0",
-		"-f", "mpegts", "pipe:1",
-	)
+// remuxToMPEGTS runs ffmpeg to copy (not transcode) a stream (HLS or
+// MPEG-TS) into an MPEG-TS container written to w. With ac3, audio is
+// re-encoded to AC-3: the HDHomeRun app rejects AAC audio (a real tuner only
+// sends AC-3), hanging up as soon as it reads the stream's PMT.
+func remuxToMPEGTS(ctx context.Context, w http.ResponseWriter, ffmpegPath, inputURL string, ac3 bool) error {
+	args := []string{"-hide_banner", "-nostdin", "-loglevel", "warning"}
+	if isHTTPURL(inputURL) { // reconnect options exist only for http inputs
+		args = append(args, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5")
+	}
+	args = append(args, "-i", inputURL, "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy")
+	if ac3 {
+		args = append(args, "-c:a", "ac3", "-b:a", "384k")
+	}
+	args = append(args, "-muxdelay", "0", "-muxpreload", "0", "-f", "mpegts", "pipe:1")
+	cmd := exec.CommandContext(ctx, ffmpegPath, args...)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		return err

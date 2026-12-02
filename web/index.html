@@ -156,6 +156,7 @@ td{padding:2px 6px;vertical-align:top;word-break:break-word}
       <select id="f-tunarr_stream_mode">
         <option value="proxy">proxy: pass Tunarr's MPEG-TS through</option>
         <option value="mpegts">mpegts: ffmpeg remux from HLS</option>
+        <option value="ac3">ac3: ffmpeg, audio to AC-3 (HDHomeRun app)</option>
       </select>
     </div>
     <div class="field-row"><label for="f-tunarr_ffmpeg_path">ffmpeg_path <span class="restart">live reload</span></label><input type="text" id="f-tunarr_ffmpeg_path" placeholder="ffmpeg"></div>
@@ -380,7 +381,7 @@ function loadConfig() {
     document.getElementById('f-tunarr_use_tunarr_numbers').checked = !!tunarr.use_tunarr_numbers;
     document.getElementById('f-tunarr_xmltv_endpoint').value = tunarr.xmltv_endpoint || '';
     document.getElementById('f-tunarr_base_url').value = tunarr.base_url || '';
-    document.getElementById('f-tunarr_stream_mode').value = tunarr.stream_mode === 'mpegts' ? 'mpegts' : 'proxy';
+    document.getElementById('f-tunarr_stream_mode').value = (tunarr.stream_mode === 'mpegts' || tunarr.stream_mode === 'ac3') ? tunarr.stream_mode : 'proxy';
     document.getElementById('f-tunarr_ffmpeg_path').value = tunarr.ffmpeg_path || '';
     var webui = c.webui || {};
     document.getElementById('f-webui_addr').value = webui.addr || '';
