@@ -124,7 +124,7 @@ func TestM3UDevices(t *testing.T) {
 	for deadline := time.Now().Add(3 * time.Second); len(lineup) < 2 && time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
 		getJSON(base(1)+"/lineup.json", &lineup)
 	}
-	if len(lineup) != 2 || lineup[0].GuideNumber != "1" || lineup[1].GuideName != "Sports" {
+	if len(lineup) != 2 || lineup[0].GuideNumber != "2001" || lineup[1].GuideNumber != "2002" || lineup[1].GuideName != "Sports" {
 		t.Errorf("lineup two = %+v", lineup)
 	}
 

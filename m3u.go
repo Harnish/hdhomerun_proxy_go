@@ -63,7 +63,7 @@ func (br *backendRouter) startM3U(ctx context.Context, bindAddr string, stats st
 			BaseURL:         mc.BaseURL,
 			TunerCount:      tuners,
 		}
-		b := &M3UBackend{cfg: mc}
+		b := &M3UBackend{cfg: mc, index: i}
 		he := &HDHREndpointServer{
 			store:       br.store,
 			router:      stats,
@@ -82,6 +82,7 @@ func (br *backendRouter) startM3U(ctx context.Context, bindAddr string, stats st
 // M3UBackend serves one playlist's channels.
 type M3UBackend struct {
 	cfg     M3UConfig
+	index   int // position in the m3u list; picks the default channel range
 	catalog tunarrCatalog
 	mu      sync.Mutex
 	tvgURL  string // guide URL from the playlist header
@@ -120,9 +121,12 @@ func (m *M3UBackend) Refresh(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	// Apps merge every tuner's lineup by channel number and show only one
+	// channel per number, so each playlist defaults to its own range
+	// (1001+, 2001+, ...), clear of Tunarr (100+) and real tuners (2.1, ...).
 	start := m.cfg.ChannelStart
 	if start <= 0 {
-		start = 1
+		start = (m.index+1)*1000 + 1
 	}
 	entries, tvg := parseM3U(b, m.cfg.URL, m.cfg.Name, start)
 	if len(entries) == 0 {

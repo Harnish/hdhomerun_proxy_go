@@ -100,7 +100,7 @@ If `device_id` is empty, the proxy generates a random one with a valid HDHomeRun
       "device_id": "",                          // generated and saved on first start if empty
       "port": 5005,                             // HDHR HTTP API port; default 5005 + position in the list
       "tuner_count": 2,                         // concurrent streams; default the device model's (4 for HDFX-4K)
-      "channel_start": 1,                       // first number for channels without tvg-chno
+      "channel_start": 1001,                    // first number for channels without tvg-chno; default 1001, 2001, ... by position
       "refresh_seconds": 600,                   // playlist reload interval
       "xmltv_url": "",                          // guide for /epg.xml; default the playlist's url-tvg header
       "stream_mode": "",                        // "" auto, "proxy", or "mpegts"
@@ -113,7 +113,7 @@ If `device_id` is empty, the proxy generates a random one with a valid HDHomeRun
 Each playlist is advertised as its own HDHomeRun, with its own device ID and its own HTTP port serving the same endpoints as the Tunarr tuner. They answer discovery alongside the Tunarr tuner and any real HDHomeRun. Changes to this section take effect on restart.
 
 - **Limit:** libhdhomerun-based clients keep at most 64 devices from one discovery. The proxy serves up to 63 playlists, leaving a slot for the Tunarr tuner, and logs a warning about any beyond that.
-- **Channels:** `#EXTINF` entries become channels. A numeric, unique `tvg-chno` (or `channel-number`) is kept. Other channels are numbered from `channel_start`, skipping numbers already taken. The name is the text after the comma, or `tvg-name`. Relative URLs resolve against the playlist URL. A `url` that is itself an HLS stream (it has `#EXT-X-` tags) becomes one channel named `name`.
+- **Channels:** `#EXTINF` entries become channels. A numeric, unique `tvg-chno` (or `channel-number`) is kept. Other channels are numbered from `channel_start`, skipping numbers already taken. Apps such as the HDHomeRun app merge all tuners into one lineup and show only one channel per number, so each playlist defaults to its own range: the first starts at 1001, the second at 2001, and so on. Keep ranges apart if you set `channel_start` or the playlist has `tvg-chno`. The name is the text after the comma, or `tvg-name`. Relative URLs resolve against the playlist URL. A `url` that is itself an HLS stream (it has `#EXT-X-` tags) becomes one channel named `name`.
 - **`stream_mode`:**
   - `""` (auto) remuxes `.m3u8` streams with `ffmpeg -c copy` and passes everything else through.
   - `"proxy"` always passes the stream through.

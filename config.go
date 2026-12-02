@@ -86,7 +86,7 @@ type M3UConfig struct {
 	DeviceID       string `json:"device_id"`                 // generated and saved on first start if empty
 	Port           int    `json:"port,omitempty"`            // HDHR HTTP API port; default 5005 + list index
 	TunerCount     int    `json:"tuner_count,omitempty"`     // concurrent streams; default the model's tuner count
-	ChannelStart   int    `json:"channel_start,omitempty"`   // first number for channels without tvg-chno; default 1
+	ChannelStart   int    `json:"channel_start,omitempty"`   // first number for channels without tvg-chno; default 1001, 2001, ... by list position
 	RefreshSeconds int    `json:"refresh_seconds,omitempty"` // playlist reload interval; default 600
 	XMLTVURL       string `json:"xmltv_url,omitempty"`       // guide for /epg.xml; default the playlist's url-tvg header
 	StreamMode     string `json:"stream_mode,omitempty"`     // "" auto (ffmpeg remux for .m3u8 streams), "proxy", or "mpegts"
