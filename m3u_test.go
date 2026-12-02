@@ -143,6 +143,9 @@ func TestM3UDevices(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
+	if resp.TransferEncoding != nil {
+		t.Errorf("stream TransferEncoding = %v, want none (raw body, like a real HDHomeRun)", resp.TransferEncoding)
+	}
 	if string(body) != "TS-NEWS" {
 		t.Errorf("stream body = %q", body)
 	}

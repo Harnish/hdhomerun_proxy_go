@@ -304,6 +304,11 @@ func (he *HDHREndpointServer) handleStream(w http.ResponseWriter, r *http.Reques
 	he.tunerStates.SetTunerChannel(tuner, number) //nolint:errcheck
 
 	slog.Info("Stream started", "channel", number, "name", ch.GuideName, "tuner", tuner, "client", r.RemoteAddr)
+	// Send the raw MPEG-TS and close at the end, as a real HDHomeRun does.
+	// Go would otherwise chunk the body, and clients with a minimal HTTP
+	// reader (the HDHomeRun app) read the chunk markers as stream data.
+	// "identity" makes net/http skip chunking and close after the reply.
+	w.Header().Set("Transfer-Encoding", "identity")
 	src, err := he.source.stream(r.Context(), w, he.store.Get(), ch)
 	if err != nil && r.Context().Err() == nil {
 		slog.Warn("Stream failed", "channel", number, "source", src, "err", err)
