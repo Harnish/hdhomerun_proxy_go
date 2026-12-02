@@ -42,6 +42,8 @@ docker run -d --network host --name hdhomerun-proxy-app hdhomerun-proxy:latest a
 
 **`tunarr_backend.go` / `tunarr_catalog.go` (TunarrBackend)** — Tunarr HTTP client. Refreshes a channel catalog from `/api/channels`, streams channels (pass-through of `/stream/channels/<id>.ts`, or ffmpeg `-c copy` remux with `stream_mode: "mpegts"`), and passes XMLTV through. Ported from the standalone tunarr-hdhr project.
 
+**`m3u.go` (M3UBackend)** — each `m3u` config entry is another emulated HDHomeRun: own device ID, own HTTP port (default 5005+i), lineup parsed from the playlist, streams passed through (or ffmpeg-remuxed for `.m3u8`). Capped at 63 (libhdhomerun keeps 64 devices per discovery). `HDHREndpointServer` takes a `lineupSource` (Tunarr or M3U) and an identity func.
+
 **`hdhr_discovery.go`** — binary HDHomeRun discovery protocol (TLV + CRC32). The reply encoder is pinned byte-for-byte to a capture from a real HDFX-4K (`hdhr_discovery_test.go`).
 
 **`hdhr_endpoints.go` (HDHREndpointServer)** — HDHR HTTP API on :5004 (`discover.json`, `lineup.json`/`.xml`, `epg.xml`, `/auto/v<ch>` with tuner locking). Lineup and streams come from Tunarr; identity comes from the `device` config section. Exclusive mode (`use_tunarr_only`) or hybrid mode (Tunarr tuner and real HDHR both answer discovery).

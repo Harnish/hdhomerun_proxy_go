@@ -151,11 +151,25 @@ func (tb *TunarrBackend) streamURL(e tunarrChannel, mode string) string {
 	return fmt.Sprintf("%s/stream/channels/%s.ts", tb.baseURL, e.TunarrID)
 }
 
+func (tb *TunarrBackend) channels() *tunarrCatalog { return &tb.catalog }
+
+func (tb *TunarrBackend) stream(ctx context.Context, w http.ResponseWriter, cfg *Config, ch tunarrChannel) (string, error) {
+	src := tb.streamURL(ch, cfg.Tunarr.StreamMode)
+	if cfg.Tunarr.StreamMode == "mpegts" {
+		return src, remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src)
+	}
+	return src, proxyStream(ctx, w, src)
+}
+
+func (tb *TunarrBackend) guide(ctx context.Context, w http.ResponseWriter, cfg *Config) error {
+	return tb.proxyXMLTV(ctx, w, cfg.TunarrXMLTVEndpoint())
+}
+
 // streamClient has no overall timeout: live streams run for hours. The
 // request context (client disconnect) ends them instead.
 var streamClient = &http.Client{}
 
-// proxyStream copies a Tunarr stream to w until either side closes.
+// proxyStream copies an upstream MPEG-TS stream to w until either side closes.
 func proxyStream(ctx context.Context, w http.ResponseWriter, target string) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
@@ -167,7 +181,7 @@ func proxyStream(ctx context.Context, w http.ResponseWriter, target string) erro
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("Tunarr returned HTTP %d", resp.StatusCode)
+		return fmt.Errorf("upstream returned HTTP %d", resp.StatusCode)
 	}
 	w.Header().Set("Content-Type", orDefault(resp.Header.Get("Content-Type"), "video/mp2t"))
 	w.Header().Set("Cache-Control", "no-cache, no-store")
@@ -187,7 +201,7 @@ func (f flushWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// remuxToMPEGTS runs ffmpeg to copy (not transcode) Tunarr's HLS into an
+// remuxToMPEGTS runs ffmpeg to copy (not transcode) an HLS stream into an
 // MPEG-TS container written to w.
 func remuxToMPEGTS(ctx context.Context, w http.ResponseWriter, ffmpegPath, inputURL string) error {
 	cmd := exec.CommandContext(ctx, ffmpegPath,

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,6 +20,7 @@ type backendRouter struct {
 	activeUDPConnections   int
 	activeDialConnections  int
 	name                   string
+	m3u                    []m3uDevice // set before discovery starts, then read-only
 
 	// Health, guarded by healthMu. Recorded from real traffic so the UIs
 	// never show a backend as healthy without evidence.
@@ -169,30 +171,39 @@ func deviceIdentity(cfg *Config) (model DeviceIDModel, deviceID, deviceAuth stri
 // and saves one at startup; this keeps the ID stable for the process if not.
 var fallbackDeviceID = sync.OnceValue(NewDeviceID)
 
-// tunarrDiscoverReply returns the binary discovery reply advertising the
-// emulated Tunarr tuner, or nil when query isn't a discover request for it.
-// appIP is the requesting app; the advertised base URL is this host's address
-// on the route back to it, unless tunarr.base_url overrides it.
-func (br *backendRouter) tunarrDiscoverReply(query []byte, appIP net.IP) []byte {
+// emulatedDiscoverReplies returns one binary discovery reply per emulated
+// device (the Tunarr tuner and each M3U playlist) that query asks for.
+// appIP is the requesting app; a device's advertised base URL is this host's
+// address on the route back to it, unless the device has base_url set.
+func (br *backendRouter) emulatedDiscoverReplies(query []byte, appIP net.IP) [][]byte {
 	tags, ok := parseDiscoverRequest(query)
 	if !ok {
 		return nil
 	}
-	cfg := br.store.Get()
-	model, deviceID, deviceAuth := deviceIdentity(cfg)
-	if !discoverRequestMatches(tags, deviceID) {
-		return nil
+	local := sync.OnceValue(func() string { return localIPToward(appIP) })
+	var out [][]byte
+	add := func(v deviceView, port int) {
+		if !discoverRequestMatches(tags, v.DeviceID) {
+			return
+		}
+		base := strings.TrimRight(v.BaseURL, "/")
+		if base == "" {
+			base = "http://" + net.JoinHostPort(local(), strconv.Itoa(port))
+		}
+		out = append(out, buildDiscoverReply(hdhrDevice{
+			DeviceID:   v.DeviceID,
+			DeviceAuth: v.DeviceAuth,
+			TunerCount: v.TunerCount,
+			BaseURL:    base,
+		}))
 	}
-	base := strings.TrimRight(cfg.Tunarr.BaseURL, "/")
-	if base == "" {
-		base = "http://" + net.JoinHostPort(localIPToward(appIP), "5004")
+	if br.tunarr != nil {
+		add(tunarrDeviceView(br.store.Get()), 5004)
 	}
-	return buildDiscoverReply(hdhrDevice{
-		DeviceID:   deviceID,
-		DeviceAuth: deviceAuth,
-		TunerCount: model.TunerCount,
-		BaseURL:    base,
-	})
+	for _, d := range br.m3u {
+		add(d.view, d.port)
+	}
+	return out
 }
 
 // localIPToward returns this host's IP on the route to ip.
@@ -204,21 +215,19 @@ func localIPToward(ip net.IP) string {
 	return local
 }
 
-// forwardToBackend answers an app's discovery query. With Tunarr enabled the
-// emulated tuner replies; the real HDHomeRun is also queried unless
-// use_tunarr_only is set, so apps see both devices.
+// forwardToBackend answers an app's discovery query. Emulated devices
+// (Tunarr, M3U playlists) reply; the real HDHomeRun is also queried unless
+// use_tunarr_only is set with Tunarr enabled, so apps see every device.
 func (br *backendRouter) forwardToBackend(queryData []byte, appAddr *net.UDPAddr, replyConn *net.UDPConn, ctx context.Context) {
-	if br.tunarr != nil {
-		if reply := br.tunarrDiscoverReply(queryData, appAddr.IP); reply != nil {
-			if _, err := replyConn.WriteToUDP(reply, appAddr); err != nil {
-				slog.Error("Error sending Tunarr discovery reply to app", "err", err)
-			} else {
-				slog.Debug("Tunarr discovery reply sent", "bytes", len(reply), "app", appAddr.String())
-			}
+	for _, reply := range br.emulatedDiscoverReplies(queryData, appAddr.IP) {
+		if _, err := replyConn.WriteToUDP(reply, appAddr); err != nil {
+			slog.Error("Error sending emulated discovery reply to app", "err", err)
+		} else {
+			slog.Debug("Emulated discovery reply sent", "bytes", len(reply), "app", appAddr.String())
 		}
-		if br.useTunarrOnly {
-			return
-		}
+	}
+	if br.tunarr != nil && br.useTunarrOnly {
+		return
 	}
 
 	if br.directHDHRIP != "" {

@@ -67,6 +67,7 @@ func (ap *AppProxy) Run(ctx context.Context, bindAddr, directIP string, store *c
 
 	// HDHR HTTP API on :5004 (discover, lineup, and Tunarr streams)
 	go serveHDHREndpoints(ctx, bindAddr, NewHDHREndpointServer(store, ap, ap.tunarr))
+	ap.startM3U(ctx, bindAddr, ap)
 
 	if store.Get().LogActiveConnectionsInterval > 0 {
 		go ap.logActiveConnections(ctx, store)
@@ -255,13 +256,11 @@ func (ap *AppProxy) onReceivedMessage(peer *tunerPeer, msg []byte) {
 	sourcePort := binary.BigEndian.Uint16(msg[4:6])
 	queryData := msg[6:]
 
-	if ap.tunarr != nil {
-		if reply := ap.tunarrDiscoverReply(queryData, net.IP(sourceAddr)); reply != nil {
-			ap.reply(peer, sourceAddr, sourcePort, reply)
-		}
-		if ap.useTunarrOnly {
-			return
-		}
+	for _, reply := range ap.emulatedDiscoverReplies(queryData, net.IP(sourceAddr)) {
+		ap.reply(peer, sourceAddr, sourcePort, reply)
+	}
+	if ap.tunarr != nil && ap.useTunarrOnly {
+		return
 	}
 
 	// Perform the query

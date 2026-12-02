@@ -12,7 +12,7 @@ import (
 type Config struct {
 	// Network settings. Discovery always uses UDP 65001 (HDHomeRunDiscoveryUDPPort):
 	// apps and tuners only broadcast there, so it isn't configurable.
-	TCPPort           int `json:"tcp_port"` // App Proxy <-> Tuner Proxy link; must match on both sides
+	TCPPort           int `json:"tcp_port"`            // App Proxy <-> Tuner Proxy link; must match on both sides
 	UDPReadTimeout    int `json:"udp_read_timeout_ms"` // milliseconds
 	UDPReadBuffSize   int `json:"udp_read_buffer_size"`
 	ReconnectInterval int `json:"reconnect_interval_seconds"`
@@ -67,12 +67,37 @@ type Config struct {
 		FFmpegPath       string `json:"ffmpeg_path,omitempty"`        // default "ffmpeg"; only used with stream_mode "mpegts"
 	} `json:"tunarr"`
 
+	// M3U playlists, each advertised as its own emulated HDHomeRun.
+	M3U []M3UConfig `json:"m3u,omitempty"`
+
 	// Web UI settings (stored in config so credentials persist across restarts)
 	WebUI struct {
 		Addr string `json:"addr"`
 		User string `json:"user"`
 		Pass string `json:"pass"`
 	} `json:"webui"`
+}
+
+// M3UConfig is one .m3u/.m3u8 playlist served as an emulated HDHomeRun.
+// Changes take effect on restart.
+type M3UConfig struct {
+	Name           string `json:"name"`                      // FriendlyName apps show
+	URL            string `json:"url"`                       // http(s) URL or file path of the playlist (or of a single HLS stream)
+	DeviceID       string `json:"device_id"`                 // generated and saved on first start if empty
+	Port           int    `json:"port,omitempty"`            // HDHR HTTP API port; default 5005 + list index
+	TunerCount     int    `json:"tuner_count,omitempty"`     // concurrent streams; default the model's tuner count
+	ChannelStart   int    `json:"channel_start,omitempty"`   // first number for channels without tvg-chno; default 1
+	RefreshSeconds int    `json:"refresh_seconds,omitempty"` // playlist reload interval; default 600
+	XMLTVURL       string `json:"xmltv_url,omitempty"`       // guide for /epg.xml; default the playlist's url-tvg header
+	StreamMode     string `json:"stream_mode,omitempty"`     // "" auto (ffmpeg remux for .m3u8 streams), "proxy", or "mpegts"
+	BaseURL        string `json:"base_url,omitempty"`        // URL clients use to reach this device; default derived per request
+}
+
+func (m M3UConfig) port(i int) int {
+	if m.Port > 0 {
+		return m.Port
+	}
+	return 5005 + i
 }
 
 // DefaultConfig returns a config with default values

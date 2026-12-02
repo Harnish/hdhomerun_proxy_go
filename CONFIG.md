@@ -90,6 +90,38 @@ If `device_id` is empty, the proxy generates a random one with a valid HDHomeRun
   - `"proxy"` (the default) needs nothing extra. It streams from Tunarr's `/stream/channels/<id>.ts`, the same MPEG-TS route Tunarr's own HDHR lineup uses.
   - `"mpegts"` runs one `ffmpeg -c copy` per stream to remux Tunarr's HLS output. Nothing is re-encoded. Use it only for Tunarr builds that serve HLS alone. It needs `ffmpeg` on the host, and the Docker image doesn't include it.
 
+### M3U Playlists
+```json
+{
+  "m3u": [
+    {
+      "name": "IPTV News",                      // FriendlyName apps show
+      "url": "http://iptv.lan/news.m3u8",       // http(s) URL or file path of an .m3u/.m3u8 playlist, or of one HLS stream
+      "device_id": "",                          // generated and saved on first start if empty
+      "port": 5005,                             // HDHR HTTP API port; default 5005 + position in the list
+      "tuner_count": 2,                         // concurrent streams; default the device model's (4 for HDFX-4K)
+      "channel_start": 1,                       // first number for channels without tvg-chno
+      "refresh_seconds": 600,                   // playlist reload interval
+      "xmltv_url": "",                          // guide for /epg.xml; default the playlist's url-tvg header
+      "stream_mode": "",                        // "" auto, "proxy", or "mpegts"
+      "base_url": ""                            // like tunarr.base_url, for NAT/load balancers
+    }
+  ]
+}
+```
+
+Each playlist is advertised as its own HDHomeRun, with its own device ID and its own HTTP port serving the same endpoints as the Tunarr tuner. They answer discovery alongside the Tunarr tuner and any real HDHomeRun. Changes to this section take effect on restart.
+
+- **Limit:** libhdhomerun-based clients keep at most 64 devices from one discovery. The proxy serves up to 63 playlists, leaving a slot for the Tunarr tuner, and logs a warning about any beyond that.
+- **Channels:** `#EXTINF` entries become channels. A numeric, unique `tvg-chno` (or `channel-number`) is kept. Other channels are numbered from `channel_start`, skipping numbers already taken. The name is the text after the comma, or `tvg-name`. Relative URLs resolve against the playlist URL. A `url` that is itself an HLS stream (it has `#EXT-X-` tags) becomes one channel named `name`.
+- **`stream_mode`:**
+  - `""` (auto) remuxes `.m3u8` streams with `ffmpeg -c copy` and passes everything else through.
+  - `"proxy"` always passes the stream through.
+  - `"mpegts"` always remuxes.
+
+  HDHomeRun clients expect MPEG-TS, so HLS sources need `ffmpeg` on the host (`tunarr.ffmpeg_path`).
+- **Logs:** URLs are logged without credentials or query strings, since IPTV URLs often carry tokens there.
+
 ### Web UI Settings
 ```json
 {

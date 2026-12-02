@@ -14,6 +14,8 @@ Three operating modes:
 
 [Tunarr](https://github.com/chrisbenincasa/tunarr) is also supported as a backend alongside (or instead of) real HDHomeRun devices. With Tunarr enabled, the proxy acts as an HDHomeRun tuner for Tunarr's channels: it answers discovery and serves the lineup, guide (`/epg.xml`) and MPEG-TS streams on port 5004. This absorbs the standalone tunarr-hdhr bridge. See [CONFIG.md](CONFIG.md#tunarr-settings).
 
+M3U/M3U8 playlists can be added too. Each one appears to apps as another HDHomeRun, with its own device ID and port, up to 63 playlists. See [CONFIG.md](CONFIG.md#m3u-playlists).
+
 ---
 
 ## Download

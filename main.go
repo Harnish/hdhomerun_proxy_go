@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 )
 
@@ -112,6 +113,25 @@ func main() {
 	} else if !ValidateDeviceID(cfg.Device.DeviceID) {
 		slog.Warn("device.device_id fails the HDHomeRun checksum; some apps will ignore the emulated tuner. Clear it to generate a valid one",
 			"device_id", cfg.Device.DeviceID)
+	}
+
+	// Each M3U playlist is its own emulated tuner and needs its own stable ID.
+	usedIDs := map[string]bool{strings.ToUpper(cfg.Device.DeviceID): true}
+	for i := range cfg.M3U {
+		m := &cfg.M3U[i]
+		id := strings.ToUpper(m.DeviceID)
+		switch {
+		case id == "":
+			for m.DeviceID = NewDeviceID(); usedIDs[m.DeviceID]; m.DeviceID = NewDeviceID() {
+			}
+			cfgChanged = true
+			slog.Info("Generated M3U tuner device ID", "name", m.Name, "device_id", m.DeviceID)
+		case usedIDs[id]:
+			slog.Warn("M3U device_id is already used by another tuner; apps will merge them. Clear it to generate a new one", "name", m.Name, "device_id", m.DeviceID)
+		case !ValidateDeviceID(id):
+			slog.Warn("M3U device_id fails the HDHomeRun checksum; some apps will ignore it. Clear it to generate a valid one", "name", m.Name, "device_id", m.DeviceID)
+		}
+		usedIDs[strings.ToUpper(m.DeviceID)] = true
 	}
 
 	store := newConfigStore(cfg, configFile)

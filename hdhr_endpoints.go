@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -19,7 +20,49 @@ type HDHREndpointServer struct {
 	store       *configStore
 	router      statsProvider
 	tunerStates *TunerStateManager
-	tunarr      *TunarrBackend // nil unless Tunarr is enabled; supplies the lineup and streams
+	source      lineupSource             // nil when nothing supplies channels (no Tunarr)
+	ident       func(*Config) deviceView // identity this server advertises
+	port        int
+}
+
+// lineupSource supplies an emulated device's channels, streams and guide:
+// Tunarr or an M3U playlist.
+type lineupSource interface {
+	channels() *tunarrCatalog
+	// stream copies channel ch to w and returns the upstream URL it used.
+	stream(ctx context.Context, w http.ResponseWriter, cfg *Config, ch tunarrChannel) (string, error)
+	guide(ctx context.Context, w http.ResponseWriter, cfg *Config) error
+}
+
+// errNoGuide means the source has no XMLTV guide; /epg.xml answers 404.
+var errNoGuide = errors.New("no XMLTV guide configured")
+
+// deviceView is the identity an emulated device advertises. An empty
+// BaseURL means "derive it from the request / route to the app".
+type deviceView struct {
+	FriendlyName    string
+	ModelNumber     string
+	FirmwareName    string
+	FirmwareVersion string
+	DeviceID        string
+	DeviceAuth      string
+	BaseURL         string
+	TunerCount      int
+}
+
+// tunarrDeviceView is the Tunarr tuner's identity, from the device section.
+func tunarrDeviceView(cfg *Config) deviceView {
+	model, id, auth := deviceIdentity(cfg)
+	return deviceView{
+		FriendlyName:    orDefault(cfg.Device.FriendlyName, model.FriendlyName),
+		ModelNumber:     model.ModelNumber,
+		FirmwareName:    model.FirmwareName,
+		FirmwareVersion: orDefault(cfg.Device.FirmwareVersion, defaultFirmwareVersion),
+		DeviceID:        id,
+		DeviceAuth:      auth,
+		BaseURL:         cfg.Tunarr.BaseURL,
+		TunerCount:      model.TunerCount,
+	}
 }
 
 // DiscoverJSONResponse matches HDHomeRun discover.json format
@@ -96,15 +139,20 @@ type TunerStatusJSON struct {
 	TargetPort     int    `json:"TargetPort"`
 }
 
-// NewHDHREndpointServer creates a new HDHR endpoint server
+// NewHDHREndpointServer creates the HDHR endpoint server for the Tunarr
+// tuner on :5004. tunarr may be nil (no lineup).
 func NewHDHREndpointServer(store *configStore, router statsProvider, tunarr *TunarrBackend) *HDHREndpointServer {
-	modelInfo, _, _ := deviceIdentity(store.Get())
-	return &HDHREndpointServer{
+	he := &HDHREndpointServer{
 		store:       store,
 		router:      router,
-		tunerStates: NewTunerStateManager(modelInfo.TunerCount),
-		tunarr:      tunarr,
+		tunerStates: NewTunerStateManager(tunarrDeviceView(store.Get()).TunerCount),
+		ident:       tunarrDeviceView,
+		port:        5004,
 	}
+	if tunarr != nil { // a nil *TunarrBackend in the interface would not compare nil
+		he.source = tunarr
+	}
+	return he
 }
 
 // Handler returns the HTTP handler for HDHR endpoints
@@ -134,26 +182,25 @@ func (he *HDHREndpointServer) Handler() http.Handler {
 
 // getDeviceConfig gets the current device configuration, auto-generating DeviceID if needed
 func (he *HDHREndpointServer) getDeviceConfig(r *http.Request) *DiscoverJSONResponse {
-	cfg := he.store.Get()
-	modelInfo, deviceID, deviceAuth := deviceIdentity(cfg)
+	v := he.ident(he.store.Get())
 	baseURL := he.baseURL(r)
 	return &DiscoverJSONResponse{
-		FriendlyName:    orDefault(cfg.Device.FriendlyName, modelInfo.FriendlyName),
-		ModelNumber:     modelInfo.ModelNumber,
-		FirmwareName:    modelInfo.FirmwareName,
-		FirmwareVersion: orDefault(cfg.Device.FirmwareVersion, defaultFirmwareVersion),
-		DeviceID:        deviceID,
-		DeviceAuth:      deviceAuth,
+		FriendlyName:    v.FriendlyName,
+		ModelNumber:     v.ModelNumber,
+		FirmwareName:    v.FirmwareName,
+		FirmwareVersion: v.FirmwareVersion,
+		DeviceID:        v.DeviceID,
+		DeviceAuth:      v.DeviceAuth,
 		BaseURL:         baseURL,
 		LineupURL:       baseURL + "/lineup.json",
-		TunerCount:      modelInfo.TunerCount,
+		TunerCount:      v.TunerCount,
 	}
 }
 
 // baseURL is the URL clients use to reach this server: the configured
-// tunarr.base_url, else the scheme and Host of the request itself.
+// base_url, else the scheme and Host of the request itself.
 func (he *HDHREndpointServer) baseURL(r *http.Request) string {
-	if u := he.store.Get().Tunarr.BaseURL; u != "" {
+	if u := he.ident(he.store.Get()).BaseURL; u != "" {
 		return strings.TrimRight(u, "/")
 	}
 	scheme := "http"
@@ -163,15 +210,15 @@ func (he *HDHREndpointServer) baseURL(r *http.Request) string {
 	return scheme + "://" + r.Host
 }
 
-// lineup returns the channels to advertise. Only Tunarr supplies channels;
-// real HDHomeRun devices serve their own lineup.
+// lineup returns the channels to advertise. Real HDHomeRun devices serve
+// their own lineup.
 func (he *HDHREndpointServer) lineup(r *http.Request) []LineupItemJSON {
 	items := []LineupItemJSON{}
-	if he.tunarr == nil {
+	if he.source == nil {
 		return items
 	}
 	base := he.baseURL(r)
-	for _, e := range he.tunarr.catalog.Entries() {
+	for _, e := range he.source.channels().Entries() {
 		items = append(items, LineupItemJSON{
 			GuideNumber: e.GuideNumber,
 			GuideName:   e.GuideName,
@@ -221,26 +268,28 @@ func (he *HDHREndpointServer) handleLineupXML(w http.ResponseWriter, r *http.Req
 	xml.NewEncoder(w).Encode(doc) //nolint:errcheck
 }
 
-// handleEPG passes Tunarr's XMLTV guide through at /epg.xml.
+// handleEPG passes the source's XMLTV guide through at /epg.xml.
 func (he *HDHREndpointServer) handleEPG(w http.ResponseWriter, r *http.Request) {
-	if he.tunarr == nil {
+	if he.source == nil {
 		http.NotFound(w, r)
 		return
 	}
-	if err := he.tunarr.proxyXMLTV(r.Context(), w, he.store.Get().TunarrXMLTVEndpoint()); err != nil {
+	if err := he.source.guide(r.Context(), w, he.store.Get()); errors.Is(err, errNoGuide) {
+		http.NotFound(w, r)
+	} else if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)
 	}
 }
 
 // handleStream serves /auto/v<GuideNumber>: it claims a free tuner (503 when
-// all are busy, like a real device) and streams the channel from Tunarr.
+// all are busy, like a real device) and streams the channel from the source.
 func (he *HDHREndpointServer) handleStream(w http.ResponseWriter, r *http.Request) {
-	if he.tunarr == nil {
+	if he.source == nil {
 		http.NotFound(w, r)
 		return
 	}
 	number := strings.TrimPrefix(r.URL.Path, "/auto/v")
-	ch, ok := he.tunarr.catalog.Get(number)
+	ch, ok := he.source.channels().Get(number)
 	if !ok {
 		http.Error(w, "Unknown channel", http.StatusNotFound)
 		return
@@ -254,16 +303,8 @@ func (he *HDHREndpointServer) handleStream(w http.ResponseWriter, r *http.Reques
 	defer he.tunerStates.ReleaseTuner(tuner)      //nolint:errcheck
 	he.tunerStates.SetTunerChannel(tuner, number) //nolint:errcheck
 
-	cfg := he.store.Get()
-	src := he.tunarr.streamURL(ch, cfg.Tunarr.StreamMode)
 	slog.Info("Stream started", "channel", number, "name", ch.GuideName, "tuner", tuner, "client", r.RemoteAddr)
-
-	var err error
-	if cfg.Tunarr.StreamMode == "mpegts" {
-		err = remuxToMPEGTS(r.Context(), w, cfg.TunarrFFmpegPath(), src)
-	} else {
-		err = proxyStream(r.Context(), w, src)
-	}
+	src, err := he.source.stream(r.Context(), w, he.store.Get(), ch)
 	if err != nil && r.Context().Err() == nil {
 		slog.Warn("Stream failed", "channel", number, "source", src, "err", err)
 		// Effective only if nothing was written yet; otherwise the client just sees EOF.
@@ -447,9 +488,9 @@ func (he *HDHREndpointServer) handleTunerStreamInfo(w http.ResponseWriter, r *ht
 }
 
 // serveHDHREndpoints runs the HDHR HTTP API (discover/lineup/streams) on
-// bindAddr:5004 until ctx is cancelled.
+// bindAddr:he.port until ctx is cancelled.
 func serveHDHREndpoints(ctx context.Context, bindAddr string, he *HDHREndpointServer) {
-	addr := net.JoinHostPort(bindAddr, "5004")
+	addr := net.JoinHostPort(bindAddr, strconv.Itoa(he.port))
 	srv := &http.Server{Addr: addr, Handler: he.Handler()}
 	// Real HDHomeRuns send "Connection: close" and close after every response.
 	// The HDHomeRun iOS app reads discover.json until the server closes, so

@@ -68,6 +68,7 @@ func (tp *TunerProxy) Run(ctx context.Context, appProxyHostOrIP string, isDirect
 			// Discovery replies point apps at this host's :5004 for the Tunarr lineup.
 			go serveHDHREndpoints(ctx, "", NewHDHREndpointServer(store, tp, tp.tunarr))
 		}
+		tp.startM3U(ctx, "", tp)
 		return tp.runDirectMode(ctx, cfg)
 	} else {
 		return tp.runTunerProxyMode(ctx, appProxyHostOrIP, cfg)

@@ -177,14 +177,14 @@ func TestTunarrDiscoverReply(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Device.DeviceID = "1072ABCD"
 	cfg.Tunarr.BaseURL = "http://proxy.lan:5004/"
-	br := backendRouter{store: newConfigStore(cfg, "")}
+	br := backendRouter{store: newConfigStore(cfg, ""), tunarr: &TunarrBackend{}}
 
-	reply := br.tunarrDiscoverReply(buildDiscoverRequest(), net.IPv4(127, 0, 0, 1))
+	replies := br.emulatedDiscoverReplies(buildDiscoverRequest(), net.IPv4(127, 0, 0, 1))
 	want := buildDiscoverReply(hdhrDevice{DeviceID: "1072ABCD", DeviceAuth: "00000000", TunerCount: 4, BaseURL: "http://proxy.lan:5004"})
-	if string(reply) != string(want) {
-		t.Errorf("reply mismatch\n got %x\nwant %x", reply, want)
+	if len(replies) != 1 || string(replies[0]) != string(want) {
+		t.Errorf("replies mismatch\n got %x\nwant %x", replies, want)
 	}
-	if br.tunarrDiscoverReply([]byte("not a discover packet"), net.IPv4(127, 0, 0, 1)) != nil {
+	if br.emulatedDiscoverReplies([]byte("not a discover packet"), net.IPv4(127, 0, 0, 1)) != nil {
 		t.Error("non-discover query should get no reply")
 	}
 }
