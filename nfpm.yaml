@@ -20,3 +20,7 @@ contents:
 scripts:
   postinstall: ./scripts/postinstall.sh
   preremove: ./scripts/preremove.sh
+
+rpm:
+  scripts:
+    posttrans: ./scripts/posttrans.sh
