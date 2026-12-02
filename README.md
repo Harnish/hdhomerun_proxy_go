@@ -117,6 +117,28 @@ Multi-arch images (`linux/amd64`, `linux/arm64`) are published to GitHub Contain
 
 See [CONFIG.md](CONFIG.md) for all options.
 
+### M3U Playlists
+
+Add `.m3u` / `.m3u8` playlists to the `m3u` list, and each one appears to apps as a separate HDHomeRun:
+
+```json
+{
+  "m3u": [
+    { "name": "IPTV News", "url": "http://iptv.lan/news.m3u8", "tuner_count": 2 },
+    { "name": "Local Channels", "url": "/app/config/local.m3u" }
+  ]
+}
+```
+
+- **Ports:** each playlist serves the HDHR HTTP API on its own port, 5005 for the first, 5006 for the second, and so on, unless `port` is set. The Tunarr tuner keeps 5004. With Docker, use `network_mode: host` or publish each port.
+- **Device IDs:** generated on first start and saved to the config, so apps keep seeing the same tuners. Don't share one config between two proxies without clearing them.
+- **Streams:** MPEG-TS sources pass through as they are. `.m3u8` (HLS) streams are remuxed to MPEG-TS with `ffmpeg -c copy`, which needs `ffmpeg` on the host, and the Docker image doesn't include it.
+- **Guide:** `/epg.xml` serves `xmltv_url`, or the playlist's `url-tvg` header.
+- **Limit:** up to 63 playlists, since HDHomeRun clients keep 64 devices per discovery and one slot is left for Tunarr.
+- **Reloads:** playlists reload every 10 minutes. Changes to the `m3u` section need a restart.
+
+See [CONFIG.md](CONFIG.md#m3u-playlists) for every option.
+
 ---
 
 ## Web UI
