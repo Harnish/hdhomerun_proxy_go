@@ -329,7 +329,8 @@ func (he *HDHREndpointServer) handleStream(w http.ResponseWriter, r *http.Reques
 	if err != nil && r.Context().Err() == nil {
 		slog.Warn("Stream failed", "channel", number, "source", src, "err", err)
 		// Effective only if nothing was written yet; otherwise the client just sees EOF.
-		http.Error(w, err.Error(), http.StatusBadGateway)
+		// 503, as a real tuner answers when it can't deliver the program.
+		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 		return
 	}
 	slog.Info("Stream ended", "channel", number, "tuner", tuner)

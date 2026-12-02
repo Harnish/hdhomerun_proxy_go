@@ -164,8 +164,8 @@ func TestM3UDevices(t *testing.T) {
 	}
 }
 
-// The default M3U stream mode re-encodes audio to AC-3, which the HDHomeRun
-// app needs; video is copied.
+// The default M3U stream mode re-encodes audio to AC-3 and paces output in
+// real time, both of which the HDHomeRun app needs; video is copied.
 func TestRemuxToMPEGTSAC3(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
@@ -178,8 +178,13 @@ func TestRemuxToMPEGTSAC3(t *testing.T) {
 		t.Skipf("ffmpeg can't make a test stream: %v %s", err, out)
 	}
 	rec := httptest.NewRecorder()
+	start := time.Now()
 	if err := remuxToMPEGTS(context.Background(), rec, "ffmpeg", src, true); err != nil {
 		t.Fatal(err)
+	}
+	// Paced like a real tuner: 2s of video takes about 2s, not milliseconds.
+	if took := time.Since(start); took < 1500*time.Millisecond {
+		t.Errorf("2s clip remuxed in %v; output must be paced in real time (-re)", took)
 	}
 	out := filepath.Join(t.TempDir(), "out.ts")
 	if err := os.WriteFile(out, rec.Body.Bytes(), 0o644); err != nil {

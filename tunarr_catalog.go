@@ -220,7 +220,11 @@ func remuxToMPEGTS(ctx context.Context, w http.ResponseWriter, ffmpegPath, input
 	if isHTTPURL(inputURL) { // reconnect options exist only for http inputs
 		args = append(args, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5")
 	}
-	args = append(args, "-i", inputURL, "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy")
+	// -re paces output at the stream's own rate. A real HDHomeRun delivers
+	// video in real time, and the HDHomeRun app syncs its clock and sizes its
+	// buffer to that; without it ffmpeg sends HLS segments as fast as it can
+	// fetch them (16x real time measured on IPTV) and the app gives up.
+	args = append(args, "-re", "-i", inputURL, "-map", "0:v:0?", "-map", "0:a:0?", "-c", "copy")
 	if ac3 {
 		args = append(args, "-c:a", "ac3", "-b:a", "384k")
 	}
