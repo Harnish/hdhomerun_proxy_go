@@ -150,25 +150,24 @@ func (m *M3UBackend) Refresh(ctx context.Context) error {
 }
 
 // stream serves a channel as MPEG-TS, which HDHomeRun clients expect from
-// /auto/v<ch>. The default ("ac3") remuxes with ffmpeg, copying video and
-// re-encoding audio to AC-3 so the HDHomeRun app can play it; "mpegts"
-// copies everything; "proxy" passes the source through untouched.
+// /auto/v<ch>. The default ("mpegts") remuxes with ffmpeg and copies every
+// track; "ac3" re-encodes audio to AC-3; "proxy" passes the source through.
 func (m *M3UBackend) stream(ctx context.Context, w http.ResponseWriter, cfg *Config, ch tunarrChannel) (string, error) {
 	src := ch.StreamURL
 	switch m.cfg.StreamMode {
 	case "proxy":
 		return redactURL(src), proxyStream(ctx, w, src)
-	case "mpegts":
-		return redactURL(src), remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src, false)
+	case "ac3":
+		return redactURL(src), remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src, true)
 	}
-	return redactURL(src), remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src, true)
+	return redactURL(src), remuxToMPEGTS(ctx, w, cfg.TunarrFFmpegPath(), src, false)
 }
 
 func (m *M3UBackend) audioCodec(*Config) string {
-	if m.cfg.StreamMode == "proxy" || m.cfg.StreamMode == "mpegts" {
-		return ""
+	if m.cfg.StreamMode == "ac3" {
+		return "AC3"
 	}
-	return "AC3"
+	return ""
 }
 
 // guide passes the XMLTV guide (xmltv_url, else the playlist's url-tvg) through.

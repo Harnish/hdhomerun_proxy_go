@@ -89,7 +89,7 @@ type M3UConfig struct {
 	ChannelStart   int    `json:"channel_start,omitempty"`   // first number for channels without tvg-chno; default 1001, 2001, ... by list position
 	RefreshSeconds int    `json:"refresh_seconds,omitempty"` // playlist reload interval; default 600
 	XMLTVURL       string `json:"xmltv_url,omitempty"`       // guide for /epg.xml; default the playlist's url-tvg header
-	StreamMode     string `json:"stream_mode,omitempty"`     // "" or "ac3" (default): ffmpeg, video copied, audio to AC-3; "mpegts": copy all; "proxy": pass through
+	StreamMode     string `json:"stream_mode,omitempty"`     // "" or "mpegts" (default): ffmpeg remux, all tracks copied; "ac3": audio to AC-3; "proxy": pass through
 	BaseURL        string `json:"base_url,omitempty"`        // URL clients use to reach this device; default derived per request
 }
 

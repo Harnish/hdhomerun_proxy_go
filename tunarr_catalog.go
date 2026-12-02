@@ -213,8 +213,8 @@ func (f flushWriter) Write(p []byte) (int, error) {
 
 // remuxToMPEGTS runs ffmpeg to copy (not transcode) a stream (HLS or
 // MPEG-TS) into an MPEG-TS container written to w. With ac3, audio is
-// re-encoded to AC-3: the HDHomeRun app rejects AAC audio (a real tuner only
-// sends AC-3), hanging up as soon as it reads the stream's PMT.
+// re-encoded to AC-3, the audio a real ATSC tuner sends, for clients that
+// can't decode AAC.
 func remuxToMPEGTS(ctx context.Context, w http.ResponseWriter, ffmpegPath, inputURL string, ac3 bool) error {
 	args := []string{"-hide_banner", "-nostdin", "-loglevel", "warning"}
 	if isHTTPURL(inputURL) { // reconnect options exist only for http inputs
