@@ -17,7 +17,7 @@ COPY web/ ./web/
 RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o hdhomerun_proxy .
 
 # Runtime stage
-FROM alpine:3.24
+FROM alpine:3.25
 
 WORKDIR /app
 
